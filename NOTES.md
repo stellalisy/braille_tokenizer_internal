@@ -492,4 +492,4 @@ Cross runs, joint decoding (decoder LLM → answering LLM):
 - **The gain is largest where the recognizer is moderately wrong.** At 10–25% cell error, 70 vs 54. Above 50% almost nothing is readable by any method.
 - **The OCR-fitted channel adds about 1 point; joint decoding adds nothing here.** Most photo items are a single short line, so there is little context to iterate on. The 0–10% band has only 64 words.
 
-GPU time for revision 3 through this section: 16.0 h (G1 QA decoding was most of it: 8 decode jobs, 11 h).
+GPU time for revision 3 through this section: 16.0 h (G1 QA decoding was most of it: 8 decode jobs, 12.9 h).
