@@ -444,3 +444,52 @@ Joint decoding adds 0.2 to 2.0 points, most under OCR noise, where neighbouring 
 Against revision 2's token rescoring (94.8 / 94.3 / 89.3, measured on all 400 sentences rather than the report half): the best revision 3 setting with Qwen3-1.7B gives 97.6 / 96.3 / 90.7, from a weaker top reading.
 
 GPU time: 2.7 h (four trainings 1.4 h, smoke run 0.1 h, E0 0.5 h, dev with two LLMs 0.7 h).
+
+## Revision 3, Grade 1 through the LLM: QA (E3, E4) and real photos (E5) (2026-12-01)
+
+**Decoding QA inputs.** Every question and answer choice of the G1 test inputs (`data/v2inputs`, clean and 10% flip / writing / OCR) decoded with the dev-tuned "both" setting of each LLM (`scripts/nc_decode_inputs.py`, outputs in `exp/nc/g1/inputs_{qwen,llama}`), then answered with the plain print prompt (`scripts/phaseA_eval.py`, `exp/nc/g1/qa_*`). Three readings: the reader's top reading, per-word rescoring, joint decoding. The test set was not used for any choice.
+
+QA accuracy, CommonsenseQA / GSM8K. Same LLM decodes and answers:
+
+| Input | Print | liblouis | Rev. 2 rescored | NC top reading | NC per word | NC joint |
+|---|---|---|---|---|---|---|
+| **Qwen3-1.7B** clean | 68.3 / 83.0 | 68.1 / 81.5 | 67.4 / 79.9 | 67.8 / 81.4 | 68.1 / 78.9 | 68.0 / 79.2 |
+| 10% flips | | 36.0 / 21.2 | 57.7 / 56.0 | 46.3 / 47.9 | 63.1 / 58.6 | 63.6 / 59.5 |
+| 10% writing | | 38.7 / 23.5 | 57.7 / 52.9 | 49.2 / 43.9 | 61.2 / 54.6 | 62.2 / 56.2 |
+| 10% OCR | | 40.2 / 26.6 | 52.4 / 42.5 | 43.4 / 34.3 | 55.0 / 47.8 | 56.4 / 49.1 |
+| **Llama 3.1 8B** clean | 70.8 / 84.5 | 71.0 / 84.1 | | 70.8 / 83.6 | 70.1 / 79.2 | 70.6 / 79.5 |
+| 10% flips | | 40.0 / 24.4 | | 52.8 / 53.8 | 67.3 / 64.6 | 67.7 / 64.4 |
+| 10% writing | | 44.1 / 24.9 | | 55.1 / 49.0 | 66.3 / 61.2 | 67.1 / 62.4 |
+| 10% OCR | | 45.1 / 30.6 | | 49.8 / 40.6 | 63.1 / 55.7 | 64.1 / 56.5 |
+
+Cross runs, joint decoding (decoder LLM → answering LLM):
+
+| Input | Qwen → Llama | Llama → Qwen |
+|---|---|---|
+| clean | 70.4 / 81.4 | 68.0 / 76.7 |
+| 10% flips | 67.6 / 62.2 | 63.7 / 62.0 |
+| 10% writing | 67.0 / 60.4 | 62.6 / 57.5 |
+| 10% OCR | 62.8 / 53.7 | 60.4 / 52.4 |
+
+- **The noisy-channel reader beats revision 2's rescoring on every noisy condition.** With Qwen3-1.7B, joint decoding gains 4 to 6 points on CommonsenseQA and 3 to 7 on GSM8K, the largest gain under OCR noise (GSM8K 49.1 vs 42.5, a 16% relative gain).
+- **Under noise, CommonsenseQA nearly recovers print accuracy; GSM8K does not.** With Llama 3.1 8B, joint decoding is 64 to 68 on CommonsenseQA (print 70.8) but 56 to 64 on GSM8K (print 84.5). One wrong number breaks a math problem; one wrong word rarely breaks a commonsense question.
+- **The priors hurt clean GSM8K.** Rescoring changes 0.3 to 0.5% of clean words and costs 2 to 4 GSM8K points (Llama 83.6 → 79.5, Qwen 81.4 → 79.2). Likely cause: every word is rescored (tau 0.99 is never reached), so the LLM overrides correct but unlikely numbers. Fix to try on dev, not test: tune a confidence gate on a clean dev condition alongside the noisy ones.
+- **Joint decoding adds about 1 point over per-word.** It agrees with dev.
+- **A better decoder LLM helps the answering LLM a little.** Qwen answers 2 to 4 GSM8K points better on noisy text decoded with Llama than on its own decoding; Llama answers 1 to 3 points worse on Qwen-decoded text.
+
+**E5, real photos (G1 images, 351 images, 727 label words; Qwen3-1.7B as print prior).** Word accuracy by cell error of the recognizer's output (`exp/nc/g1/realimg/e5_Qwen3-1.7B.json`):
+
+| Reader | All | 0–10% (19 images) | 10–25% (55) | 25–50% (106) | 50%+ (171) |
+|---|---|---|---|---|---|
+| liblouis | 21.2 | 76.6 | 40.4 | 13.5 | 2.1 |
+| Rev. 2 token reader | 27.8 | 85.9 | 54.0 | 20.8 | 2.5 |
+| NC top reading | 27.4 | 84.4 | 52.2 | 21.2 | 2.5 |
+| NC per word | 36.7 | 87.5 | 70.8 | 31.3 | 6.6 |
+| NC joint | 36.3 | 87.5 | 70.2 | 30.9 | 6.2 |
+| NC joint, OCR channel eps 0.1 | 37.1 | 87.5 | 70.2 | 32.0 | 7.4 |
+
+- **The priors carry the gain on real photos.** Without them the new reader matches revision 2 (27.4 vs 27.8); with them it reads 31% more words correctly (36.3 vs 27.8).
+- **The gain is largest where the recognizer is moderately wrong.** At 10–25% cell error, 70 vs 54. Above 50% almost nothing is readable by any method.
+- **The OCR-fitted channel adds about 1 point; joint decoding adds nothing here.** Most photo items are a single short line, so there is little context to iterate on. The 0–10% band has only 64 words.
+
+GPU time for revision 3 through this section: 16.0 h (G1 QA decoding was most of it: 8 decode jobs, 11 h).
