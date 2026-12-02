@@ -493,3 +493,44 @@ Cross runs, joint decoding (decoder LLM → answering LLM):
 - **The OCR-fitted channel adds about 1 point; joint decoding adds nothing here.** Most photo items are a single short line, so there is little context to iterate on. The 0–10% band has only 64 words.
 
 GPU time for revision 3 through this section: 16.0 h (G1 QA decoding was most of it: 8 decode jobs, 12.9 h).
+
+## Revision 3, Grade 2: dev, QA and real photos (2026-12-01)
+
+Same models, data stream, protocol and code as G1, trained with `--grade 2` (`exp/nc/g2/`; held-out words from `g2_scratch_local_nonw_mix`). Nothing was retuned by hand; each LLM's "both" setting was picked on the G2 tune split.
+
+**E0.** Character reader vs revision 2 token reader, top 1 (right in top 16): copy typos 87.5 (99.9) vs 73.4 (99.1); clean test words 99.4 vs 99.3; 10% flips 85.0 (98.3) vs 87.0 (97.7); writing 84.4 (97.6) vs 86.5 (97.4); OCR 79.3 (94.8) vs 82.1 (95.4). Same pattern as G1: better copying, equal lists, weaker top reading.
+
+**E1 to E3 on dev** (report split, flip / writing / OCR; reader top reading 84.3 / 82.6 / 77.9, right spelling in top 16 98.0 / 96.8 / 93.3):
+
+| Prior | Mean, per word | Joint |
+|---|---|---|
+| Braille | 90.3 | 94.0 / 92.6 / 88.1 |
+| Qwen3-1.7B | 92.7 | 96.7 / 95.4 / 90.4 |
+| Both, Qwen3-1.7B | 93.6 | 97.1 / 95.4 / 91.1 |
+| Llama 3.1 8B | 94.3 | 97.3 / 96.2 / 91.6 |
+| Both, Llama 3.1 8B | 94.6 | 97.4 / 96.1 / 91.7 |
+
+The braille prior alone again recovers most of what the LLM gives (81.6 → 90.3 vs 92.7), and again adds less on top of the stronger LLM (0.9 points with Qwen, 0.3 with Llama).
+
+**QA, CommonsenseQA / GSM8K.** Same LLM decodes and answers (`exp/nc/g2/qa_{qwen,llama}`):
+
+| Input | liblouis | Rev. 2 rescored | NC top reading | NC per word | NC joint |
+|---|---|---|---|---|---|
+| **Qwen3-1.7B** clean | 68.1 / 80.7 | 67.3 / 80.4 | 67.7 / 80.7 | 68.1 / 79.8 | 68.1 / 79.8 |
+| 10% flips | 36.8 / 22.9 | 56.4 / 53.6 | 45.0 / 44.2 | 60.2 / 59.5 | 62.7 / 59.7 |
+| 10% writing | 37.4 / 23.5 | 56.0 / 50.6 | 47.0 / 37.5 | 61.2 / 53.6 | 62.8 / 55.0 |
+| 10% OCR | 42.3 / 29.0 | 52.4 / 43.6 | 44.5 / 33.7 | 56.8 / 48.5 | 57.3 / 50.3 |
+| **Llama 3.1 8B** clean | 70.9 / 83.8 | | 70.4 / 83.2 | 70.4 / 81.3 | 70.9 / 81.2 |
+| 10% flips | 37.4 / 26.2 | | 51.8 / 48.8 | 65.7 / 63.1 | 65.9 / 64.7 |
+| 10% writing | 41.9 / 28.4 | | 51.4 / 44.2 | 65.8 / 58.9 | 66.4 / 60.1 |
+| 10% OCR | 44.1 / 31.5 | | 50.1 / 39.6 | 59.1 / 53.2 | 60.5 / 56.1 |
+
+Cross runs, joint (decoder → answerer): Qwen → Llama 70.9 / 81.4, 66.7 / 62.0, 67.2 / 58.0, 60.5 / 54.4; Llama → Qwen 68.1 / 78.5, 62.3 / 61.6, 62.3 / 57.3, 57.3 / 52.1 (clean, flips, writing, OCR).
+
+- **G2 reproduces G1.** With Qwen3-1.7B, joint decoding beats revision 2's rescoring by 5 to 7 points on CommonsenseQA and 4 to 7 on GSM8K, the largest relative gain on GSM8K under OCR noise (50.3 vs 43.6, 15%).
+- **The clean GSM8K cost is smaller in G2** (Qwen 80.7 → 79.8, Llama 83.2 → 81.2) even though the priors change about twice as many clean words (0.8 to 1.3%).
+- **Joint adds 0.5 to 2.9 points over per-word**, more than in G1.
+
+**E5, real photos, G2 images (44 images, none below 10% cell error).** Word accuracy, all images: liblouis 22.7, revision 2 token reader 28.6, NC top reading 27.4, NC joint 35.8 (Qwen) / 37.1 (Llama), joint with the OCR channel 35.0 / 38.4. Same direction as G1; the set is too small for the bands to mean much. G1 with Llama as print prior (`e5_Llama-3.1-8B-Instruct.json`): joint 36.7, joint with OCR channel at eps 0.2 37.6, so the 4.7x larger LLM adds nothing on photos.
+
+GPU time for G2: 15.9 h (training and dev 2.5 h, QA decoding 12.8 h, QA and photos 0.7 h). Revision 3 total so far: 32.0 h.
