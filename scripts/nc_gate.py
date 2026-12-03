@@ -7,6 +7,7 @@ per-word rescoring on the dev sentences of scripts/nc_dev.py plus the same sente
                no-llm   words whose top reading has a digit use the braille prior but not the LLM
                keep     words whose top reading has a digit keep the reader's top reading
   margin gate: rescore only if reader log P(top) - log P(second) < m  (m = inf: no gate)
+  digit gate:  dgate|md|ld  only digit words gated (margin < md), with LLM weight ld * llm
 Chosen on the tune half by the mean over clean, flip, writing, OCR; reported on the report half,
 for all words and for words with a digit.
 
@@ -29,6 +30,7 @@ sys.path.insert(0, "scripts")
 
 MARGINS = (0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, math.inf)
 DIGIT_RULES = ("all", "no-llm", "keep")
+DIGIT_LLM = (0.0, 0.25, 0.5, 1.0)       # LLM weight multiplier for digit words (dgate rows)
 DIGIT = re.compile(r"\d")
 
 
@@ -91,17 +93,18 @@ def main():
         feats[prof] = W
         print(prof, len(W), "words", f"{time.time() - t0:.0f}s", flush=True)
 
-    def acc(prof, rule, m, part, digits_only=False):
+    def acc(prof, rule, m, part, digits_only=False, md=math.inf, ld=1.0):
+        """md, ld: words whose top reading has a digit are rescored only if margin < md, with LLM weight ld * llm."""
         ok = n = 0
         for tune, gd, td, margin, gi, loc, B, L in feats[prof]:
             if tune != (part == "tune") or (digits_only and not gd):
                 continue
             n += 1
-            if B is None or margin >= m or (td and rule == "keep"):
+            if B is None or margin >= m or (td and (rule == "keep" or margin >= md)):
                 j = 0
             else:
-                use_l = not (td and rule == "no-llm")
-                sc = [s * lo + br * b_ + (lw * l_ if use_l else 0.0) for lo, b_, l_ in zip(loc, B, L)]
+                lwd = 0.0 if (td and rule == "no-llm") else lw * ld if td else lw
+                sc = [s * lo + br * b_ + lwd * l_ for lo, b_, l_ in zip(loc, B, L)]
                 j = int(np.argmax(sc))
             ok += j == gi
         return 100 * ok / max(1, n), n
@@ -115,6 +118,15 @@ def main():
             table[f"{rule}|{m}"] = {"tune_mean": round(float(np.mean(list(tune.values()))), 3), "report": rep,
                                     "report_mean": round(float(np.mean(list(rep.values()))), 2),
                                     "report_digit_words": dig}
+    for md in MARGINS:
+        for ld in DIGIT_LLM:
+            kw = dict(md=md, ld=ld)
+            tune = {pf: acc(pf, "all", math.inf, "tune", **kw)[0] for pf in feats}
+            rep = {pf: round(acc(pf, "all", math.inf, "report", **kw)[0], 2) for pf in feats}
+            dig = {pf: round(acc(pf, "all", math.inf, "report", True, **kw)[0], 2) for pf in feats}
+            table[f"dgate|{md}|{ld}"] = {"tune_mean": round(float(np.mean(list(tune.values()))), 3), "report": rep,
+                                         "report_mean": round(float(np.mean(list(rep.values()))), 2),
+                                         "report_digit_words": dig}
     best = max(table, key=lambda k: table[k]["tune_mean"])
     for k_, v in table.items():
         print(k_, v["tune_mean"], v["report"], v["report_digit_words"], flush=True)
