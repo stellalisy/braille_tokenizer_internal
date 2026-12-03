@@ -37,6 +37,8 @@ def main():
     ap.add_argument("--root", required=True)
     ap.add_argument("--dev", required=True)
     ap.add_argument("--n-dev", type=int, default=400)
+    ap.add_argument("--rows", default="data/phaseB/dev.jsonl", help="dev sentences ({text, g1, g2} per line)")
+    ap.add_argument("--tag", default="", help="suffix of the output file")
     a = ap.parse_args()
     from brltok.cells import normalize
     from brltok.channel import Channel
@@ -56,7 +58,7 @@ def main():
     g = pipe.grade
     llm = LLMScorer(dev["llm"], dev["llm_revision"], 0.5 if "Llama" in dev["llm"] else 0.35)
     rows = []
-    for line in open("data/phaseB/dev.jsonl", encoding="utf8"):
+    for line in open(a.rows, encoding="utf8"):
         x = json.loads(line)
         b = normalize(x[f"g{g}"])
         if len(span_words(b)) == len(x["text"].split()):
@@ -119,8 +121,8 @@ def main():
     print("best", best, table[best], "current", table["all|inf"], flush=True)
     base = {pf: round(acc(pf, "keep", 0.0, "report")[0], 2) for pf in feats}
     digits_n = {pf: acc(pf, "all", math.inf, "report", True)[1] for pf in feats}
-    out = f"{a.root}/dev/gate_{dev['llm'].split('/')[-1]}.json"
-    json.dump({"table": table, "best": best, "reader_top_report": base, "report_digit_words_n": digits_n,
+    out = f"{a.root}/dev/gate{a.tag}_{dev['llm'].split('/')[-1]}.json"
+    json.dump({"rows": a.rows, "table": table, "best": best, "reader_top_report": base, "report_digit_words_n": digits_n,
                "config": cfg, "weights": wt, "n_sentences": len(rows), "rate": rate,
                "command": "python " + " ".join(sys.argv),
                "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
