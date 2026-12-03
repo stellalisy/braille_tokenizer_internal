@@ -28,16 +28,18 @@ def main():
     rng = random.Random(SEED)
     srcs = {"gsm8k": [r["question"] for r in load_dataset("openai/gsm8k", "main", split="train")],
             "commonsenseqa": [r["question"] for r in load_dataset("tau/commonsense_qa", split="train")]}
+    picks = [(name, i) for name, qs in srcs.items() for i in rng.sample(range(len(qs)), a.n)]
+    rng.shuffle(picks)   # mix the datasets so both halves (tune, report) of nc_gate hold both
     n = 0
     with open(a.out, "w", encoding="utf8") as f:
-        for name, qs in srcs.items():
-            for i in rng.sample(range(len(qs)), a.n):
-                text = " ".join(qs[i].split())
-                rec = {"source": f"{name}/train/{i}", "text": text,
-                       "g1": normalize(translate.forward_string(text, 1)),
-                       "g2": normalize(translate.forward_string(text, 2))}
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                n += 1
+        for name, i in picks:
+            qs = srcs[name]
+            text = " ".join(qs[i].split())
+            rec = {"source": f"{name}/train/{i}", "text": text,
+                   "g1": normalize(translate.forward_string(text, 1)),
+                   "g2": normalize(translate.forward_string(text, 2))}
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            n += 1
     json.dump({"command": f"python scripts/nc_qa_dev.py --out {a.out} --n {a.n}", "seed": SEED, "n": n,
                "liblouis": translate.version(),
                "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()},
