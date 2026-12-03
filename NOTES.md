@@ -534,3 +534,29 @@ Cross runs, joint (decoder → answerer): Qwen → Llama 70.9 / 81.4, 66.7 / 62.
 **E5, real photos, G2 images (44 images, none below 10% cell error).** Word accuracy, all images: liblouis 22.7, revision 2 token reader 28.6, NC top reading 27.4, NC joint 35.8 (Qwen) / 37.1 (Llama), joint with the OCR channel 35.0 / 38.4. Same direction as G1; the set is too small for the bands to mean much. G1 with Llama as print prior (`e5_Llama-3.1-8B-Instruct.json`): joint 36.7, joint with OCR channel at eps 0.2 37.6, so the 4.7x larger LLM adds nothing on photos.
 
 GPU time for G2: 15.9 h (training and dev 2.5 h, QA decoding 12.8 h, QA and photos 0.7 h). Revision 3 total so far: 32.0 h.
+
+## Revision 3: can the priors be kept off correct numbers? No dev-supported fix (2026-12-02)
+
+On the QA test inputs the "both" setting costs 1 to 4 GSM8K points on clean braille, and many of the words it changes are numbers (220 → 20, 3755 → 375, €1090 → €1000; 29 to 49% of changed clean GSM8K words contain a digit). This was found by inspecting test decodings; nothing below was tuned on test.
+
+`scripts/nc_gate.py` rescores dev sentences per word with each LLM's tuned "both" setting, adds a clean condition to flip / writing / OCR, and compares restrictions on which words the priors may change: digit words keep the reader's reading (`keep`) or lose the LLM prior (`no-llm`); a confidence gate (rescore only if the reader's top-two log-probability margin is below m); and a digit-only gate with a lower LLM weight on digit words (`dgate|md|ld`). Chosen on the tune half by the mean over the four conditions.
+
+The phaseB dev sentences cannot show the problem: their numbers are few and simple, and the priors get 100% of clean digit words right. So `scripts/nc_qa_dev.py` builds a QA-domain dev set from the **train** splits: 200 GSM8K and 200 CommonsenseQA questions (seed "nc-qadev", shuffled; `data/ncdev_qa.jsonl`, 11,873 words, 663 with a digit). A first run had the datasets unshuffled, so the report half held no GSM8K; it was rerun.
+
+Digit words on the report half (322 words), G1, Qwen3-1.7B, clean / flip / writing / OCR:
+
+| Setting | Digit words | All words, mean |
+|---|---|---|
+| Current (both priors on every word) | 98.5 / 91.0 / 91.0 / 88.8 | 96.56 |
+| Digit words keep the reader's reading | 99.7 / 88.5 / 87.3 / 83.5 | 96.39 |
+| Digit words without the LLM prior | 99.7 / 90.7 / 89.1 / 85.1 | 96.49 |
+| Confidence gate, m = 4 | 99.7 / 89.4 / 89.8 / 87.0 | 95.58 |
+| Best digit-only gate (md 6, full LLM weight) | 98.8 / 91.0 / 91.3 / 88.8 | 96.58 |
+
+- **Dev reproduces the damage.** The priors break 1.2% of clean digit words (Qwen, G1) that the reader had right.
+- **Every restriction loses more under noise than it saves on clean input.** Keeping numbers from the LLM costs 2 to 5 points on noisy digit words. The confidence gate costs 1 to 1.5 points on all words.
+- **The best restrictions tie with the current setting.** For all four grade × LLM pairs, the tune-split winner is within 0.03 points of no restriction (G1 Llama: digit LLM weight 0.5, 97.07 vs 97.06; G2 Qwen: margin 6, 96.11 vs 96.10). That is not a reason to re-decode the test inputs (about 13 GPU-hours per grade).
+
+**Decision: keep the current setting; no re-decode.** The clean-number cost is real and documented above. A fix probably needs something other than the reader's own confidence, for example a number-aware channel or checking candidate numbers against the rest of the problem. Results: `exp/nc/g{1,2}/dev/gate{,_qa,_qa2}_*.json`.
+
+GPU time: 5.1 h (16 jobs, including 1.3 h for the unshuffled run). Revision 3 total: 37.1 h.
