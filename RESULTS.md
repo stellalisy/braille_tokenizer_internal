@@ -307,3 +307,7 @@ Every model that feeds braille to Qwen3-1.7B as embeddings (the Phase B transpla
 The frozen model aligns transplanted braille words with their print twins within its first quarter, although their input vectors start far from print (centered cosine 0.14 to 0.36). Retrieval: the print word's hidden state is the nearest of 5,502 dev words' print states. Random pairs stay at cosine 0.
 
 - RQ6: **supported** (alignment happens early in the frozen body for a trained input; the stock model aligns only where Grade 1 ASCII spells like print).
+
+## Phase D: writing braille (2026-12-04)
+
+A 4.2M-parameter braille output head on the frozen Qwen3-1.7B makes it answer GSM8K in braille: 48.5 / 56.6% correct after liblouis back-translation (G1 / G2) for print questions and 47.4 / 51.4% for braille questions, against 0 to 4% for the stock model asked to answer in braille. Print accuracy is unchanged with the head off (82.9) and 0.6 to 1.5 points lower with it on. Exact liblouis round trip of generated braille: 99.2% (G1), about 93% (G2). Repetition loops to the 2,048-token limit cause most remaining failures (10 to 19% of items). One seed. Details: NOTES.md (2026-12-04), `docs/reports/phaseD.md`.

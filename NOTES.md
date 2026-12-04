@@ -658,3 +658,14 @@ Last attempt at the clean GSM8K cost (NOTES 2026-12-02). For words with a digit 
 Digit words, report half, clean / flips / writing / OCR, G1 Qwen3-1.7B: current setting 98.5 / 91.0 / 91.0 / 88.8; masked 99.1 / 90.4 / 88.8 / 85.7. Same pattern for both grades and both LLMs: masking fixes some clean numbers (G2 Qwen clean digit words 99.4 to 100) but loses 1 to 5 points on noisy ones, and the all-word tune mean drops 0.07 to 0.15 points in every case.
 
 So the LLM's view of a number's value is useful under noise: context does constrain numbers (repeated quantities, totals, units), and on clean input the same preference occasionally overrides a correct reading. With no dev-supported fix among four families (digit keep / no LLM, confidence gates, digit-only gates and LLM weights, masked values), the item is closed: the clean GSM8K cost of 0.9 to 4.6 points stays as a documented limitation. GPU time 2.3 h.
+
+## Phase D: braille output head (2026-12-04)
+
+With a braille output head on the frozen model, Qwen3-1.7B writes GSM8K solutions in braille that liblouis reads back correctly 47 to 57% of the time; asked to answer in braille, the stock model manages 0 to 4%. Full report: `docs/reports/phaseD.md` (commits 9c865fc, 5c9c363, d7879f0, 2c088d3).
+
+- **Head.** Each braille unit's output vector is a learned linear map (initialized to the identity) of its frozen T3 E2 input embedding, plus a bias; logits over print and braille units together. Only 4.2M parameters train; the base model's hash is unchanged across training and every evaluation.
+- **Training.** Print-to-braille sentences, print question to braille answer, braille question to braille answer (answers are the frozen model's own print answers run through liblouis), plus print-target examples. Those were added after the first debug run wrote braille into 99.7% of print answers. Learning rate 3e-4 and 10,000 steps chosen on held-out training questions. One seed.
+- **Results** (GSM8K test, 1,319 items, thinking off, accuracy after liblouis back-translation), G1 / G2: stock print question to braille answer 4.0 / 0.0; stock braille question to braille answer 1.5 / 0.5; head, print question 48.5 / 56.6; head, braille question (T3 E2 input) 47.4 / 51.4. Print with the head off 82.9 (Phase A 82.8); with the head on, 81.4 / 82.3, because the head slips braille into 0.4 to 0.7% of print output.
+- **Validity.** 97 to 98% of output tokens are braille; 99.6 to 100% of braille runs back-translate without undefined cells; exact liblouis round trip 99.2% (G1) and about 93% (G2).
+- **Main failure.** 10 to 19% of items hit the 2,048-token limit in repetition loops; without them G1 print-question accuracy is 57%.
+- Not done: loop fix, noisy input, more seeds. GPU time 6.4 h.
