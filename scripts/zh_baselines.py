@@ -7,8 +7,10 @@ data/zh (scripts/zh_build.py), conditions 10per (10% of tones kept) and notone.
                  told it is a syllable-by-syllable transcription with wrong homophones and missing tones
   vb_mt5         Vision-Braille v1 (Violet-yo/mt5-small-ft-Chinese-Braille, trained on the 10per-Tone
                  training split), beam 5 as in its model card, on the original input string with id
-  vb_qwen8b      Vision-Braille v2 (Violet-yo/Vision-Braille-Qwen3-8B), its exact prompt, braille without
-                 word spaces (as in its training data), greedy (the paper samples at temperature 0.95)
+  vb_qwen8b      Vision-Braille v2 (Violet-yo/Vision-Braille-Qwen3-8B), its exact prompt and the chat
+                 template's default generation prompt (as its card), braille without word spaces (as in its
+                 training data); greedy, or with --sample the paper's sampling settings
+--full-tone feeds the liblouis baselines the full-tone braille instead (a reference: rules with every tone)
 Writes exp/zh/baselines/<method>_<split>_<cond>.jsonl and prints CER and BLEU-4 (brltok/zh.py).
 
     python scripts/zh_baselines.py --method liblouis+llm --split test
@@ -45,6 +47,8 @@ def main():
     ap.add_argument("--conds", default="10per,notone")
     ap.add_argument("--data", default="data/zh")
     ap.add_argument("--out", default="exp/zh/baselines")
+    ap.add_argument("--sample", action="store_true", help="vb_qwen8b: the paper's sampling (T 0.95, top-p 0.7, top-k 50, seed 0)")
+    ap.add_argument("--full-tone", action="store_true", help="liblouis*: read the full-tone braille (reference only)")
     a = ap.parse_args()
     from brltok import translate
     from brltok.zh import cer, corpus_bleu
@@ -54,7 +58,7 @@ def main():
     llm = None
     res = {}
     for cond in a.conds.split(","):
-        br = [r["braille" if cond == "10per" else "braille_notone"] for r in recs]
+        br = [r["full"] if a.full_tone else r["braille" if cond == "10per" else "braille_notone"] for r in recs]
         extra = {}
         if a.method in ("liblouis", "liblouis+llm"):
             lib = [back(b) for b in br]
@@ -94,17 +98,21 @@ def main():
             tok = llm.get_tokenizer()
             prompts = [tok.apply_chat_template([{"role": "system", "content": VB_SYS},
                                                 {"role": "user", "content": VB_USER.format(braille=b.replace(" ", ""))}],
-                                               tokenize=False, add_generation_prompt=True, enable_thinking=False)
+                                               tokenize=False, add_generation_prompt=True)   # template default, as its card
                        for b in br]
-            outs = llm.generate(prompts, SamplingParams(max_tokens=1024, temperature=0.0), use_tqdm=False)
+            sp = (SamplingParams(max_tokens=1024, temperature=0.95, top_p=0.7, top_k=50, seed=0) if a.sample
+                  else SamplingParams(max_tokens=1024, temperature=0.0))
+            outs = llm.generate(prompts, sp, use_tqdm=False)
             hyp = []
             for o in outs:
-                t = o.outputs[0].text.replace("<think>", "").replace("</think>", "").strip()
+                t = o.outputs[0].text
+                t = t.split("</think>")[-1].strip()
                 hyp.append(t[len(VB_PREFIX.strip()):].strip() if t.startswith(VB_PREFIX.strip()) else t)
         gold = [r["zh"] for r in recs]
         res[cond] = {"cer": round(cer(hyp, gold), 2), "bleu": round(corpus_bleu(hyp, gold), 2), "n": len(gold)}
         print(a.method, a.split, cond, res[cond], f"{time.time() - t0:.0f}s", flush=True)
-        with open(f"{a.out}/{a.method}_{a.split}_{cond}.jsonl", "w", encoding="utf8") as f:
+        tag = a.method + ("_sample" if a.sample else "") + ("_fulltone" if a.full_tone else "")
+        with open(f"{a.out}/{tag}_{a.split}_{cond}.jsonl", "w", encoding="utf8") as f:
             for i, (r, h) in enumerate(zip(recs, hyp)):
                 f.write(json.dumps({"id": r["id"], "gold": r["zh"], "hyp": h, **{k: v[i] for k, v in extra.items()}},
                                    ensure_ascii=False) + "\n")
@@ -112,7 +120,8 @@ def main():
                "liblouis": translate.version(), "command": "python " + " ".join(sys.argv),
                "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                "slurm_job": os.environ.get("SLURM_JOB_ID")},
-              open(f"{a.out}/{a.method}_{a.split}.json", "w"), ensure_ascii=False, indent=1)
+              open(f"{a.out}/{a.method + ('_sample' if a.sample else '') + ('_fulltone' if a.full_tone else '')}_{a.split}.json", "w"),
+              ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":
