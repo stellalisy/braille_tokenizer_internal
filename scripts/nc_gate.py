@@ -8,12 +8,14 @@ per-word rescoring on the dev sentences of scripts/nc_dev.py plus the same sente
                keep     words whose top reading has a digit keep the reader's top reading
   margin gate: rescore only if reader log P(top) - log P(second) < m  (m = inf: no gate)
   digit gate:  dgate|md|ld  only digit words gated (margin < md), with LLM weight ld * llm
+  mask:        words with a digit in any candidate use the print prior with digit runs masked
 Chosen on the tune half by the mean over clean, flip, writing, OCR; reported on the report half,
 for all words and for words with a digit.
 
     python scripts/nc_gate.py --root exp/nc/g1 --dev exp/nc/g1/dev/e123_Qwen3-1.7B.json
 """
 import argparse
+import copy
 import json
 import math
 import os
@@ -32,12 +34,14 @@ MARGINS = (0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, math.inf)
 DIGIT_RULES = ("all", "no-llm", "keep")
 DIGIT_LLM = (0.0, 0.25, 0.5, 1.0)       # LLM weight multiplier for digit words (dgate rows)
 DIGIT = re.compile(r"\d")
+DIGIT_RUN = re.compile(r"\d+")
 
 
 def dev_features(root, dev_path, rows_path, n_dev=400):
     """Per condition (clean, flip, writing, ocr), per dev word: (in tune half, gold has digit, top has digit,
     reader margin top1 - top2, gold index or -1, local score per candidate, B per candidate or None,
-    L per candidate or None, reader log P per candidate). Also returns the tuned "both" setting."""
+    L per candidate or None, reader log P per candidate, L with digit runs masked or None, any candidate has a
+    digit). Also returns the tuned "both" setting."""
     from brltok.cells import normalize
     from brltok.channel import Channel
     from brltok.nc_decode import context_scores, top_picks
@@ -76,16 +80,25 @@ def dev_features(root, dev_path, rows_path, n_dev=400):
         if key:
             use_channel(built, key)
         ctx = context_scores(built, top_picks(built), pipe.braille_score, llm)
+        # print prior with every digit run masked: the LLM judges a number's form, not its value
+        masked = copy.deepcopy(built)
+        for item in masked:
+            for w in item[0]:
+                for c in w.cands:
+                    c.y = DIGIT_RUN.sub("7", c.y)
+        ctx_m = context_scores(masked, top_picks(masked), None, llm)
         W = []   # see docstring
         for ii, (item, (_, gw)) in enumerate(zip(built, rows)):
             for wi, (w, gword) in enumerate(zip(item[0], gw)):
                 ys = [c.y for c in w.cands]
                 cs = ctx[ii][0][wi]
+                cm = ctx_m[ii][0][wi]
                 loc = [r * c.reader - p * c.wordprior + (ch * c.chain if ch else 0.0) for c in w.cands]
                 margin = w.cands[0].reader - w.cands[1].reader if len(ys) > 1 else math.inf
                 W.append((ii < half, bool(DIGIT.search(gword)), bool(DIGIT.search(ys[0])), margin,
                           ys.index(gword) if gword in ys else -1, loc,
-                          [x[0] for x in cs] if cs else None, [x[1] for x in cs] if cs else None, [c.reader for c in w.cands]))
+                          [x[0] for x in cs] if cs else None, [x[1] for x in cs] if cs else None, [c.reader for c in w.cands],
+                          [x[1] for x in cm] if cm else None, any(DIGIT.search(y) for y in ys)))
         feats[prof] = W
         print(prof, len(W), "words", f"{time.time() - t0:.0f}s", flush=True)
     return feats, dict(cfg=cfg, weights=wt, s=s, br=br, lw=lw, n_sentences=len(rows), rate=rate, llm=dev["llm"])
@@ -105,10 +118,10 @@ def main():
     dev = {"llm": info["llm"]}
     rows = range(info["n_sentences"])
 
-    def acc(prof, rule, m, part, digits_only=False, md=math.inf, ld=1.0):
+    def acc(prof, rule, m, part, digits_only=False, md=math.inf, ld=1.0, mask=False):
         """md, ld: words whose top reading has a digit are rescored only if margin < md, with LLM weight ld * llm."""
         ok = n = 0
-        for tune, gd, td, margin, gi, loc, B, L, *_ in feats[prof]:
+        for tune, gd, td, margin, gi, loc, B, L, rd, Lm, anyd in feats[prof]:
             if tune != (part == "tune") or (digits_only and not gd):
                 continue
             n += 1
@@ -116,6 +129,8 @@ def main():
                 j = 0
             else:
                 lwd = 0.0 if (td and rule == "no-llm") else lw * ld if td else lw
+                if mask and anyd and Lm is not None:
+                    L = Lm
                 sc = [s * lo + br * b_ + lwd * l_ for lo, b_, l_ in zip(loc, B, L)]
                 j = int(np.argmax(sc))
             ok += j == gi
@@ -139,6 +154,13 @@ def main():
             table[f"dgate|{md}|{ld}"] = {"tune_mean": round(float(np.mean(list(tune.values()))), 3), "report": rep,
                                          "report_mean": round(float(np.mean(list(rep.values()))), 2),
                                          "report_digit_words": dig}
+    for m in MARGINS:
+        kw = dict(mask=True)
+        tune = {pf: acc(pf, "all", m, "tune", **kw)[0] for pf in feats}
+        rep = {pf: round(acc(pf, "all", m, "report", **kw)[0], 2) for pf in feats}
+        dig = {pf: round(acc(pf, "all", m, "report", True, **kw)[0], 2) for pf in feats}
+        table[f"mask|{m}"] = {"tune_mean": round(float(np.mean(list(tune.values()))), 3), "report": rep,
+                              "report_mean": round(float(np.mean(list(rep.values()))), 2), "report_digit_words": dig}
     best = max(table, key=lambda k: table[k]["tune_mean"])
     for k_, v in table.items():
         print(k_, v["tune_mean"], v["report"], v["report_digit_words"], flush=True)

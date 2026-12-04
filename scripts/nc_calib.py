@@ -48,7 +48,7 @@ def main():
 
     tune_scores, tune_gold = [], []
     for W in feats.values():
-        for tune, gd, td, margin, gi, loc, B, L, rd in W:
+        for tune, gd, td, margin, gi, loc, B, L, rd, *_ in W:
             if tune:
                 tune_scores.append(full(loc, B, L))
                 tune_gold.append(gi)
@@ -57,7 +57,7 @@ def main():
     for prof, W in feats.items():
         conf = {k: [] for k in ("reader", "reader_raw", "combined", "combined_T")}
         corr = {k: [] for k in conf}
-        for tune, gd, td, margin, gi, loc, B, L, rd in W:
+        for tune, gd, td, margin, gi, loc, B, L, rd, *_ in W:
             if tune:
                 continue
             pr = softmax(rd)
