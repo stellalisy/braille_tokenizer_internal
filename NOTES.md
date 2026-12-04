@@ -588,3 +588,23 @@ Prompts whose decision matches print (unsafe and safe together): NC joint 93.6 t
 Caveats: string match only; one benchmark; noise at 10% only. The revision 1 and 2 encoders, which feed braille into the model as embeddings rather than text, are not measured here.
 
 GPU time: 0.5 h.
+
+## Calibration of the noisy-channel reader (2026-12-03)
+
+`scripts/nc_calib.py` (`brltok/calibration.py`, tested): expected calibration error (ECE, %, 15 equal-width bins) of the word-level confidence in the chosen reading, on the report half of the phaseB dev sentences (`exp/nc/g{1,2}/dev/calib_*.json`) and of the QA-domain dev set (`calib_qa_*.json`), clean and 10% flips / writing / OCR. Confidences: the reader's softmax over its 16 candidates; the reader's own unnormalized probability of its top reading; the softmax of the full per-word score (likelihood + both priors, tuned "both" setting); and the same with one temperature fitted on the tune half (likelihood of the gold candidate).
+
+ECE, phaseB dev, clean / flips / writing / OCR, G1 (G2):
+
+| Confidence | Qwen3-1.7B as prior | Llama 3.1 8B as prior |
+|---|---|---|
+| Reader, softmax over candidates | 1.4 / 5.8 / 6.2 / 15.3 (1.4 / 7.6 / 8.8 / 13.7) | same reader |
+| Reader, raw top probability | 21.3 / 13.0 / 12.5 / 7.2 (20.2 / 10.8 / 9.9 / 7.8) | same reader |
+| Full score | 0.2 / 2.1 / 3.3 / 8.4 (0.2 / 3.1 / 4.2 / 8.3) | 0.3 / 1.6 / 2.1 / 6.3 (0.2 / 2.0 / 3.1 / 6.9) |
+| Full score, temperature | 0.4 / 0.8 / 1.7 / 5.7 (0.8 / 1.3 / 1.9 / 5.4), T = 2.3 | 0.3 / 1.4 / 1.9 / 5.9 (0.6 / 1.1 / 2.0 / 5.4), T = 1.1 (1.6) |
+
+- **The reader alone is overconfident under noise.** Its softmax over candidates gives mean confidence 90 to 92% at 10% OCR noise for 75 to 78% accuracy. Its raw top probability is underconfident everywhere (79% confidence on clean words it reads 99.9% right), from label smoothing in training.
+- **With both priors the decoder is better calibrated but still overconfident under noise:** mean confidence 97 to 99% for 90 to 97% accuracy. Llama 3.1 8B as prior is better calibrated than Qwen3-1.7B (needs T 1.1 to 1.6 rather than 2.3 to 3.0).
+- **One temperature halves the error except under OCR noise.** After scaling, ECE is 0.3 to 2.2 on clean, flip and writing noise for both dev sets, and 2.9 to 5.9 under OCR noise. The likely reason is that the correct spelling is missing from the 16 candidates for about 7% of OCR-noised words, so the decoder is confidently wrong there and no rescaling of scores over the list can fix it.
+- The QA-domain dev set gives the same pattern (full score with temperature, G1 Qwen: 0.6 / 0.4 / 0.8 / 2.9).
+
+The confidences are not used anywhere downstream yet. If they were passed to the LLM or used to flag uncertain words, the temperature-scaled full score is the one to use, with the caveat above for OCR-like input. GPU time: 2.3 h.

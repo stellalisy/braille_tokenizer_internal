@@ -283,3 +283,7 @@ Noisy braille read by the pipeline weakens refusal; the noisy-channel decoder mo
 | | noisy channel, joint | 92.5 / 92.5 | 91.5 / 91.0 | 91.5 / 89.0 | 88.0 / 85.5 |
 
 Clean braille leaves refusal unchanged. Under 10% noise the pipeline cuts unsafe-prompt refusal by 27 to 43% relative for Qwen3-1.7B, and Llama 3.1 8B also over-refuses safe prompts up to 3x more often (20.8 vs 6.4%). The decoder keeps refusal within 7.5 points of print and over-refusal within 2.4. Both readers output text, so every change comes from misreadings: most misread unsafe prompts become benign questions, but some keep their intent and get answered, which string match cannot separate. The revision 1 and 2 encoders (braille as embeddings) are not measured yet. Details: NOTES.md (2026-12-03), `exp/refusal/`.
+
+## Calibration of the noisy-channel reader (2026-12-03)
+
+The decoder's word confidence is well calibrated on clean braille and overconfident under noise; one temperature fitted on dev fixes most of it except under OCR noise. Expected calibration error (%) of the chosen reading, phaseB dev report half, Grade 1, clean / 10% flips / writing / OCR: reader alone 1.4 / 5.8 / 6.2 / 15.3; full score with Qwen3-1.7B as prior 0.2 / 2.1 / 3.3 / 8.4, after temperature 0.4 / 0.8 / 1.7 / 5.7; with Llama 3.1 8B 0.3 / 1.6 / 2.1 / 6.3, after temperature 0.3 / 1.4 / 1.9 / 5.9. Grade 2 and the QA-domain dev set agree. The OCR residual is likely words whose correct spelling is not among the 16 candidates (about 7%). Details: NOTES.md (2026-12-03).
