@@ -34,14 +34,10 @@ DIGIT_LLM = (0.0, 0.25, 0.5, 1.0)       # LLM weight multiplier for digit words 
 DIGIT = re.compile(r"\d")
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--root", required=True)
-    ap.add_argument("--dev", required=True)
-    ap.add_argument("--n-dev", type=int, default=400)
-    ap.add_argument("--rows", default="data/phaseB/dev.jsonl", help="dev sentences ({text, g1, g2} per line)")
-    ap.add_argument("--tag", default="", help="suffix of the output file")
-    a = ap.parse_args()
+def dev_features(root, dev_path, rows_path, n_dev=400):
+    """Per condition (clean, flip, writing, ocr), per dev word: (in tune half, gold has digit, top has digit,
+    reader margin top1 - top2, gold index or -1, local score per candidate, B per candidate or None,
+    L per candidate or None, reader log P per candidate). Also returns the tuned "both" setting."""
     from brltok.cells import normalize
     from brltok.channel import Channel
     from brltok.nc_decode import context_scores, top_picks
@@ -51,21 +47,21 @@ def main():
     from nc_dev import likelihoods
 
     t0 = time.time()
-    dev = json.load(open(a.dev))
+    dev = json.load(open(dev_path))
     cfg = dev["best"]["both"]
     key, r, p, ch = likelihoods()[cfg.split("|")[0]]
     wt = dev["table"][cfg]["weights"]
     s, br, lw = wt["s"], wt["br"], wt["llm"]
-    pipe = Pipeline(a.root, k=dev["k"], tau=dev["tau"])
+    pipe = Pipeline(root, k=dev["k"], tau=dev["tau"])
     g = pipe.grade
     llm = LLMScorer(dev["llm"], dev["llm_revision"], 0.5 if "Llama" in dev["llm"] else 0.35)
     rows = []
-    for line in open(a.rows, encoding="utf8"):
+    for line in open(rows_path, encoding="utf8"):
         x = json.loads(line)
         b = normalize(x[f"g{g}"])
         if len(span_words(b)) == len(x["text"].split()):
             rows.append((b, x["text"].split()))
-        if len(rows) >= a.n_dev:
+        if len(rows) >= n_dev:
             break
     half = len(rows) // 2
     rate = dev["rate"]
@@ -80,7 +76,7 @@ def main():
         if key:
             use_channel(built, key)
         ctx = context_scores(built, top_picks(built), pipe.braille_score, llm)
-        W = []   # per word: (split is tune, gold has digit, top has digit, margin, gold idx, loc, B, L)
+        W = []   # see docstring
         for ii, (item, (_, gw)) in enumerate(zip(built, rows)):
             for wi, (w, gword) in enumerate(zip(item[0], gw)):
                 ys = [c.y for c in w.cands]
@@ -89,14 +85,30 @@ def main():
                 margin = w.cands[0].reader - w.cands[1].reader if len(ys) > 1 else math.inf
                 W.append((ii < half, bool(DIGIT.search(gword)), bool(DIGIT.search(ys[0])), margin,
                           ys.index(gword) if gword in ys else -1, loc,
-                          [x[0] for x in cs] if cs else None, [x[1] for x in cs] if cs else None))
+                          [x[0] for x in cs] if cs else None, [x[1] for x in cs] if cs else None, [c.reader for c in w.cands]))
         feats[prof] = W
         print(prof, len(W), "words", f"{time.time() - t0:.0f}s", flush=True)
+    return feats, dict(cfg=cfg, weights=wt, s=s, br=br, lw=lw, n_sentences=len(rows), rate=rate, llm=dev["llm"])
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", required=True)
+    ap.add_argument("--dev", required=True)
+    ap.add_argument("--n-dev", type=int, default=400)
+    ap.add_argument("--rows", default="data/phaseB/dev.jsonl", help="dev sentences ({text, g1, g2} per line)")
+    ap.add_argument("--tag", default="", help="suffix of the output file")
+    a = ap.parse_args()
+    t0 = time.time()
+    feats, info = dev_features(a.root, a.dev, a.rows, a.n_dev)
+    cfg, wt, s, br, lw, rate = info["cfg"], info["weights"], info["s"], info["br"], info["lw"], info["rate"]
+    dev = {"llm": info["llm"]}
+    rows = range(info["n_sentences"])
 
     def acc(prof, rule, m, part, digits_only=False, md=math.inf, ld=1.0):
         """md, ld: words whose top reading has a digit are rescored only if margin < md, with LLM weight ld * llm."""
         ok = n = 0
-        for tune, gd, td, margin, gi, loc, B, L in feats[prof]:
+        for tune, gd, td, margin, gi, loc, B, L, *_ in feats[prof]:
             if tune != (part == "tune") or (digits_only and not gd):
                 continue
             n += 1
