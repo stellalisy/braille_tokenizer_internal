@@ -608,3 +608,27 @@ ECE, phaseB dev, clean / flips / writing / OCR, G1 (G2):
 - The QA-domain dev set gives the same pattern (full score with temperature, G1 Qwen: 0.6 / 0.4 / 0.8 / 2.9).
 
 The confidences are not used anywhere downstream yet. If they were passed to the LLM or used to flag uncertain words, the temperature-scaled full score is the one to use, with the caveat above for OCR-like input. GPU time: 2.3 h.
+
+## Thinking on, through the noisy-channel decoder (2026-12-03)
+
+Thinking raises every score by a few points but does not change how much of the noise loss the decoder recovers. Qwen3-1.7B with thinking on and 32,768 new tokens (Phase A thinking settings) answers the revision 3 joint decodings (Qwen3-1.7B as print prior; `exp/nc/g{1,2}/qa_qwen_thinking/<cond>/`) and the liblouis pipeline at 10% writing and OCR noise (`exp/v2llm/thinking/`). Pipeline clean and flip numbers come from `exp/phaseA/qwen3-1.7b-thinking-32k/print_pipe` (CommonsenseQA choice scoring from its `csqa_choice.json`). Print with thinking: 74.6 / 90.3.
+
+CommonsenseQA / GSM8K; "recovered" as in RESULTS.md, (decoder - pipeline) / (print - pipeline):
+
+| Grade | Input | Pipeline | NC joint | Recovered, thinking on | Recovered, thinking off |
+|---|---|---|---|---|---|
+| 1 | clean | 74.5 / 90.1 | 74.4 / 86.6 | | |
+| 1 | 10% flips | 46.5 / 24.8 | 71.7 / 65.9 | 90% / 63% | 85% / 62% |
+| 1 | 10% writing | 49.2 / 27.3 | 70.7 / 62.8 | 85% / 56% | 79% / 55% |
+| 1 | 10% OCR | 51.8 / 30.5 | 65.4 / 55.0 | 60% / 41% | 58% / 40% |
+| 2 | clean | 74.5 / 89.3 | 74.7 / 87.5 | | |
+| 2 | 10% flips | 45.9 / 25.6 | 68.7 / 66.6 | 79% / 63% | 82% / 61% |
+| 2 | 10% writing | 47.2 / 27.8 | 70.0 / 62.3 | 83% / 55% | 82% / 53% |
+| 2 | 10% OCR | 49.7 / 32.5 | 65.3 / 54.7 | 63% / 38% | 58% / 39% |
+
+- **Thinking helps the decoder's output about as much as print.** Noisy GSM8K goes from 49 to 60 (off) to 55 to 67 (on); the recovered share moves by at most 5 points.
+- **Thinking does not repair what the decoder gets wrong.** If the model could reason past residual misreadings, the recovered share would rise with thinking; it does not.
+- **The pipeline gains little from thinking under noise** (GSM8K 25 to 33 vs 21 to 29 off): thinking cannot reconstruct heavily garbled liblouis output either.
+- **The clean GSM8K cost persists** (90.1 → 86.6 in G1, 89.3 → 87.5 in G2).
+
+GPU time: 8.5 h (12 jobs). Revision 3 total, including refusal (0.5 h) and calibration (2.3 h): 48.4 h.

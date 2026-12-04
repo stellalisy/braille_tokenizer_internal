@@ -287,3 +287,7 @@ Clean braille leaves refusal unchanged. Under 10% noise the pipeline cuts unsafe
 ## Calibration of the noisy-channel reader (2026-12-03)
 
 The decoder's word confidence is well calibrated on clean braille and overconfident under noise; one temperature fitted on dev fixes most of it except under OCR noise. Expected calibration error (%) of the chosen reading, phaseB dev report half, Grade 1, clean / 10% flips / writing / OCR: reader alone 1.4 / 5.8 / 6.2 / 15.3; full score with Qwen3-1.7B as prior 0.2 / 2.1 / 3.3 / 8.4, after temperature 0.4 / 0.8 / 1.7 / 5.7; with Llama 3.1 8B 0.3 / 1.6 / 2.1 / 6.3, after temperature 0.3 / 1.4 / 1.9 / 5.9. Grade 2 and the QA-domain dev set agree. The OCR residual is likely words whose correct spelling is not among the 16 candidates (about 7%). Details: NOTES.md (2026-12-03).
+
+## Thinking on through the noisy-channel decoder (2026-12-03)
+
+Thinking raises every score but leaves the recovered share of the pipeline's noise loss unchanged. Qwen3-1.7B, thinking on, 32,768 tokens; print 74.6 / 90.3 (CommonsenseQA / GSM8K). At 10% noise the decoder's joint reading scores 65.3 to 71.7 / 54.7 to 66.6 against the pipeline's 45.9 to 51.8 / 24.8 to 32.5, recovering 60 to 90% / 38 to 63% of the loss, against 58 to 85% / 39 to 62% with thinking off. On clean braille the decoder is 74.4 to 74.7 / 86.6 to 87.5, against 74.5 / 89.3 to 90.1 for the pipeline. Table in NOTES.md (2026-12-03).
