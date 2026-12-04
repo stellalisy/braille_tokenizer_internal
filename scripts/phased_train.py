@@ -4,13 +4,16 @@ The model, its print head and the stage-1 input table (T3 E2) are frozen; only t
 brltok.output_head (a linear map tying output vectors to the input table, plus a bias) is trained.
 The body runs without gradients: the trainable parameters sit after the final norm.
 
-Three example types, mixed per batch:
+Five example types, mixed per batch (QA types in turn, transcription types in turn):
   p2b   print to braille:   "Print: " + sentence + "\\nBraille:"  ->  braille of the sentence + "\\n"
   en_g  print question, braille answer: BrailleBench EN-G{g} prompt (Unicode) -> the frozen model's own
         print answer to the print question, written in braille line by line, then <|im_end|>
   g_g   braille to braille: BrailleBench G{g}-G{g} prompt with the question (and choices) as braille
         spans read by the stage-1 table -> the same braille answer
-Targets are liblouis Grade g forward translations (line breaks stay print tokens). Loss: cross-entropy
+  en_en print question, print answer (EN-EN) -> the frozen model's own print answer
+  b2p   braille to print (stage-1 transcription): "Braille: " + braille + "\\nPrint:" -> " " + sentence
+The two print-target types keep the head from taking over print answers (print accuracy unchanged).
+Braille targets are liblouis Grade g forward translations (line breaks stay print tokens). Loss: cross-entropy
 over the joint print + braille vocabulary at every target position.
 
     python scripts/phased_train.py --grade 1 --stage1 exp/phaseB/train/g1_t3_e2_s0 --out exp/phaseD/g1_s0
@@ -106,6 +109,13 @@ def main():
             ex = build(["Print: " + r["text"] + "\nBraille:"], tok, btok)
             tgt = [("b", i) for i in btok.encode(normalize(r[f"g{g}"]))] + \
                   [("t", i) for i in tok("\n", add_special_tokens=False)["input_ids"]]
+        elif kind == "b2p":
+            ex = build(["Braille: ", Braille(normalize(r[f"g{g}"])), "\nPrint:"], tok, btok)
+            tgt = [("t", i) for i in tok(" " + r["text"], add_special_tokens=False)["input_ids"]]
+        elif kind == "en_en":
+            rec = {"question": r["question"], "choices": r.get("choices", [])}
+            ex = build([chat(bb.make_braille_prompt(r["ds"], rec, bb.CONFIGS["EN-EN"], None))], tok, btok)
+            tgt = [("t", i) for i in tok(r["response"] + eos, add_special_tokens=False)["input_ids"]]
         else:
             ex = build(qa_prompt(bb, chat, r["ds"], g, r, kind == "g_g"), tok, btok)
             tgt = braille_target(r["response"].split("\n"), btok, tok, g, fwd, end=eos)
@@ -134,7 +144,7 @@ def main():
             X[i, : x.shape[0]], M[i, : x.shape[0]] = x, 1
         with torch.no_grad():
             hs = model.model(inputs_embeds=X, attention_mask=M, use_cache=False).last_hidden_state
-        num, den, ok, okb, nb, predb = 0.0, 0, 0, 0, 0, 0
+        num, den, ok, okb, nb, predb, npr, leak = 0.0, 0, 0, 0, 0, 0, 0, 0
         for i, ((_, P), (_, tgt)) in enumerate(zip(xs, batch)):
             n = len(tgt)
             z = joint_logits(hs[i, P - 1: P - 1 + n], model.lm_head, head)
@@ -147,7 +157,14 @@ def main():
             nb += isb.sum().item()
             okb += (pr[isb] == y[isb]).sum().item()
             predb += (pr[isb] >= n_print).sum().item()
-        return num / den, {"acc": ok / den, "braille_acc": okb / max(1, nb), "braille_mode": predb / max(1, nb)}
+            npr += (~isb).sum().item()
+            leak += (pr[~isb] >= n_print).sum().item()
+        m = {"acc": ok / den}
+        if nb:
+            m.update(braille_acc=okb / nb, braille_mode=predb / nb)
+        if npr:
+            m["print_leak"] = leak / npr
+        return num / den, m
 
     tr = [json.loads(l) for l in open(f"{a.data}/train.jsonl", encoding="utf8")]
     dev = [json.loads(l) for l in open(f"{a.data}/dev.jsonl", encoding="utf8")][: a.n_dev]
@@ -155,8 +172,9 @@ def main():
     qa_dev = [json.loads(l) for l in open(f"{a.qa}/dev.jsonl", encoding="utf8")]
     qa_dev = [r for r in qa_dev if r["ds"] == "gsm8k"][: a.n_dev // 2] + \
              [r for r in qa_dev if r["ds"] == "commonsenseqa"][: a.n_dev // 2]
-    dev_sets = {"p2b": [make("p2b", r) for r in dev], "en_g": [make("en_g", r) for r in qa_dev],
-                "g_g": [make("g_g", r) for r in qa_dev]}
+    dev_sets = {"p2b": [make("p2b", r) for r in dev], "b2p": [make("b2p", r) for r in dev],
+                "en_g": [make("en_g", r) for r in qa_dev], "g_g": [make("g_g", r) for r in qa_dev],
+                "en_en": [make("en_en", r) for r in qa_dev]}
 
     opt = torch.optim.AdamW(head.parameters(), lr=a.lr, weight_decay=0.0)
 
@@ -198,8 +216,8 @@ def main():
     n_qa = round(a.batch * a.qa_share)
     t0 = time.time()
     while step < a.steps:
-        batch = [make("en_g" if k % 2 == 0 else "g_g", r) for k, r in enumerate(rng.sample(qa_tr, n_qa))] + \
-                [make("p2b", r) for r in rng.sample(tr, a.batch - n_qa)]
+        batch = [make(("en_g", "g_g", "en_en")[(step + k) % 3], r) for k, r in enumerate(rng.sample(qa_tr, n_qa))] + \
+                [make(("p2b", "b2p")[(step + k) % 2], r) for k, r in enumerate(rng.sample(tr, a.batch - n_qa))]
         loss, m = losses(batch)
         opt.zero_grad(set_to_none=True)
         loss.backward()
@@ -208,8 +226,9 @@ def main():
         sched.step()
         step += 1
         if step % 25 == 0:
-            print(f"step {step} loss {loss.item():.4f} braille_acc {m['braille_acc']:.3f} "
-                  f"mode {m['braille_mode']:.3f} gn {gn:.3f} {time.time() - t0:.0f}s", flush=True)
+            print(f"step {step} loss {loss.item():.4f} braille_acc {m.get('braille_acc', 0):.3f} "
+                  f"mode {m.get('braille_mode', 0):.3f} leak {m.get('print_leak', 0):.3f} gn {gn:.3f} "
+                  f"{time.time() - t0:.0f}s", flush=True)
         if step % a.eval_every == 0 or step == a.steps:
             r = evaluate()
             history.append({"step": step, "train_loss": round(loss.item(), 4), **r})
