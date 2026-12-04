@@ -200,3 +200,73 @@ A learned input trained only on clean braille matches the pipeline at 2% flips a
 - **Next.** Training on noisy braille.
 
 Results are in `exp/phaseB/train/*/eval/result.json`. Command: `sbatch scripts/phaseB.sbatch eval --run <run> --conditions g<g>_p2,g<g>_p5,g<g>_p10`.
+
+## Learned word readers: Stage A and revision 2 (2026-11-22 to 11-24)
+
+A reader that maps each braille word to print, passed to the unchanged LLM, beats the pipeline on every noisy input, and letting the LLM choose among the reader's candidate spellings beats passing one soft vector per word. Details, ablations and the copy probe are in NOTES.md (2026-11-22 to 11-24).
+
+Through Qwen3-1.7B (thinking off, 8,192 tokens), CommonsenseQA / GSM8K; print 68.3 / 83.0:
+
+| Grade | Input | Pipeline | Stage A soft | Rev. 2 soft | Rev. 2 n-best rescored |
+|---|---|---|---|---|---|
+| 1 | clean | 68.1 / 81.5 | 67.0 / 80.2 | 66.7 / 81.0 | 67.4 / 79.9 |
+| 1 | 10% flips | 36.0 / 21.2 | 54.4 / 55.0 | 47.7 / 49.8 | 57.7 / 56.0 |
+| 1 | 10% writing | 38.7 / 23.5 | 49.1 / 44.0 | 50.5 / 45.8 | 57.7 / 52.9 |
+| 1 | 10% OCR | 40.2 / 26.6 | 41.6 / 30.1 | 46.9 / 35.7 | 52.4 / 42.5 |
+| 2 | clean | 68.1 / 80.7 | 66.8 / 79.3 | 67.7 / 81.1 | 67.3 / 80.4 |
+| 2 | 10% flips | 36.8 / 22.9 | 52.7 / 50.5 | 48.2 / 45.3 | 56.4 / 53.6 |
+| 2 | 10% writing | 37.4 / 23.5 | 49.1 / 40.0 | 48.2 / 39.1 | 56.0 / 50.6 |
+| 2 | 10% OCR | 42.3 / 29.0 | 43.2 / 30.6 | 45.6 / 36.2 | 52.4 / 43.6 |
+
+Revision 2 (word-local reading, non-word training data, braille-side noise) made the reader faithful: it copies random strings 99% of the time against 26% for Stage A, at a cost of 4 to 7 points at 10% dot flips that n-best rescoring more than recovers. On real photos (G1, 732 words) the readers score 25.5 (Stage A) to 33.3 (noise mix only), against 21.0 for liblouis.
+
+## Revision 3: noisy-channel reader with a braille prior (2026-11-26 to 12-02)
+
+A noisy-channel decoder recovers most of what noise costs the pipeline on CommonsenseQA and about half on GSM8K, beats revision 2 on every noisy condition, and reads 31% more words correctly on real photos than revision 2. Each braille word gets 16 candidate spellings from a character reader; each candidate is scored by a likelihood (the reader, plus a translation model times a braille error channel) and two priors: a small cell language model over the intended braille, and any LLM's probability of the whole text. Words are decoded jointly (up to 4 rounds). Design: `docs/design_noisy_channel.md`; details in NOTES.md (2026-11-26 to 12-02).
+
+**Through the LLM.** The same LLM decodes and answers; thinking off, 8,192 tokens, Phase A prompts and scoring. CommonsenseQA / GSM8K; "recovered" is the share of the pipeline's noise loss won back, (decoder - pipeline) / (print - pipeline).
+
+| Model | Grade | Input | Pipeline | Rev. 2 rescored | Rev. 3 joint | Recovered |
+|---|---|---|---|---|---|---|
+| Qwen3-1.7B (print 68.3 / 83.0) | 1 | clean | 68.1 / 81.5 | 67.4 / 79.9 | 68.0 / 79.2 | |
+| | 1 | 10% flips | 36.0 / 21.2 | 57.7 / 56.0 | 63.6 / 59.5 | 85% / 62% |
+| | 1 | 10% writing | 38.7 / 23.5 | 57.7 / 52.9 | 62.2 / 56.2 | 79% / 55% |
+| | 1 | 10% OCR | 40.2 / 26.6 | 52.4 / 42.5 | 56.4 / 49.1 | 58% / 40% |
+| | 2 | clean | 68.1 / 80.7 | 67.3 / 80.4 | 68.1 / 79.8 | |
+| | 2 | 10% flips | 36.8 / 22.9 | 56.4 / 53.6 | 62.7 / 59.7 | 82% / 61% |
+| | 2 | 10% writing | 37.4 / 23.5 | 56.0 / 50.6 | 62.8 / 55.0 | 82% / 53% |
+| | 2 | 10% OCR | 42.3 / 29.0 | 52.4 / 43.6 | 57.3 / 50.3 | 58% / 39% |
+| Llama 3.1 8B (print 70.8 / 84.5) | 1 | clean | 71.0 / 84.1 | | 70.6 / 79.5 | |
+| | 1 | 10% flips | 40.0 / 24.4 | | 67.7 / 64.4 | 90% / 67% |
+| | 1 | 10% writing | 44.1 / 24.9 | | 67.1 / 62.4 | 86% / 63% |
+| | 1 | 10% OCR | 45.1 / 30.6 | | 64.1 / 56.5 | 74% / 48% |
+| | 2 | clean | 70.9 / 83.8 | | 70.9 / 81.2 | |
+| | 2 | 10% flips | 37.4 / 26.2 | | 65.9 / 64.7 | 85% / 66% |
+| | 2 | 10% writing | 41.9 / 28.4 | | 66.4 / 60.1 | 85% / 57% |
+| | 2 | 10% OCR | 44.1 / 31.5 | | 60.5 / 56.1 | 61% / 46% |
+
+- **Against revision 2**, with Qwen3-1.7B the noisy-channel decoder recovers 58 to 85% of the CommonsenseQA loss (revision 2: 39 to 67%) and 39 to 62% of the GSM8K loss (27 to 56%). The largest relative gain is GSM8K under OCR noise (49.1 vs 42.5 in G1, 50.3 vs 43.6 in G2, both about 15%).
+- **Math stays hard.** One wrong number breaks a GSM8K problem, so even with Llama 3.1 8B under 10% noise GSM8K reaches 56 to 65 against 84.5 in print.
+- **Clean cost.** On clean braille the priors cost 0 to 0.4 points on CommonsenseQA and 0.9 to 4.6 on GSM8K, mostly by rewriting correct numbers into more typical ones. No restriction tuned on dev (including a GSM8K-train dev set) fixes this without losing more under noise.
+- **The decoding LLM matters less than the answering LLM.** Swapping the decoder between Qwen3-1.7B and Llama 3.1 8B moves noisy scores by 0 to 4 points; swapping the answering model moves them by 2 to 7.
+
+**The braille prior (dev word accuracy, 10% noise, mean of flips / writing / OCR, per-word rescoring).** A 6-layer cell language model that never sees print lifts word accuracy from 81.9 to 92.0 (G1; G2 81.6 to 90.3), against 93.2 (92.7) for Qwen3-1.7B as the only prior. Combined with an LLM it adds 1.2 (0.9) points with Qwen3-1.7B and 0.4 (0.3) with Llama 3.1 8B. The explicit channel likelihood scores only 64 alone but is the best likelihood once both priors are present. Joint decoding adds 0.2 to 2.9 points over per-word rescoring. The correct spelling is among the 16 candidates for about 96% of words, which caps all of these.
+
+**Real photos** (401 BrailleBench photos read by an optical recognizer; word accuracy against the print label; Qwen3-1.7B as print prior; joint decoding with the channel fitted to recognizer errors):
+
+| Images | liblouis | Rev. 2 token reader | Rev. 3 top reading, no priors | Rev. 3 joint |
+|---|---|---|---|---|
+| G1, all (351 images, 727 words) | 21.2 | 27.8 | 27.4 | 37.1 |
+| G1, 10 to 25% cell error (55) | 40.4 | 54.0 | 52.2 | 70.2 |
+| G1, 25 to 50% (106) | 13.5 | 20.8 | 21.2 | 32.0 |
+| G1, 50% or more (171) | 2.1 | 2.5 | 2.5 | 7.4 |
+| G2, all (44 images) | 22.7 | 28.6 | 27.4 | 35.0 |
+
+The priors carry the photo gain: without them the new reader equals revision 2. Llama 3.1 8B as the print prior gives the same G1 result (36.7 to 37.6) and 38.4 on the 44 G2 images. Half the photos have 50% or more cell error, where nothing reads well; the recognizer is the bottleneck.
+
+Runs: `exp/nc/g{1,2}/` (models, `dev/`, `inputs_*`, `qa_*`, `realimg/`). Commands, commits and liblouis 3.32.0 are in each result file. GPU time for revision 3: 37.1 h, of which QA decoding 25.7 h.
+
+### Hypotheses (update)
+
+- RQ4, a learned front end wins on noisy input: **supported.** Every learned reader beats the pipeline on every noisy input, and the noisy-channel decoder recovers 58 to 90% of the pipeline's CommonsenseQA loss and 39 to 67% of its GSM8K loss. On real photos it reads 37.1% of words against 21.2% for liblouis.
+- RQ4, the pipeline matches or wins on clean English: **still supported.** Every learned reader is 0 to 4.6 points below the pipeline on clean input.
