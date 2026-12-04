@@ -5,6 +5,7 @@ cache, thinking off. Conditions (Unicode BrailleBench prompts):
   en_g   print question, answer in Grade g braille (EN-G{g})
   g_g    braille question read by the stage-1 table, answer in Grade g braille (G{g}-G{g})
   en_en  print question, answer in English (EN-EN), head active: print accuracy check
+  en_en_nohead  the same with the braille head switched off (the frozen model alone, same harness)
 Scoring:
   bt      braille runs back-translated with liblouis (print runs kept), then BrailleBench extraction and
           math_verify on the print text (primary)
@@ -97,7 +98,7 @@ def main():
         return e
 
     @torch.no_grad()
-    def generate(parts_list):
+    def generate(parts_list, use_head=True):
         xs = []
         for parts in parts_list:
             xs.append(torch.cat([base(torch.tensor(i, device=dev_)) if k == "t" else tab_bf[torch.tensor(i, device=dev_)]
@@ -114,7 +115,7 @@ def main():
         done = torch.zeros(B, dtype=torch.bool, device=dev_)
         last = pos[:, -1]
         for _ in range(a.max_new):
-            nxt = joint_logits(h, model.lm_head, head).argmax(-1)
+            nxt = (joint_logits(h, model.lm_head, head) if use_head else model.lm_head(h)).argmax(-1)
             for i in range(B):
                 if not done[i]:
                     gen[i].append(int(nxt[i]))
@@ -141,7 +142,7 @@ def main():
         t0 = time.time()
         for s in range(0, len(todo), a.batch):
             idx = todo[s: s + a.batch]
-            gens = generate([parts[i] for i in idx])
+            gens = generate([parts[i] for i in idx], use_head=cond != "en_en_nohead")
             with open(detail, "a", encoding="utf8") as f:
                 for i, ids in zip(idx, gens):
                     trunc = not ids or ids[-1] != eos_id
@@ -153,7 +154,7 @@ def main():
                     row = {"i": i, "gold": gold, "print_view": rd["print"], "braille_view": rd["braille"],
                            "braille_share": rd["braille_share"], "truncated": trunc, "n_tokens": len(ids),
                            "bt": m_bt}
-                    if cond != "en_en":
+                    if not cond.startswith("en_en"):
                         asc = to_ascii(rd["braille"])
                         pb = bb.extract_answer(asc, braille_output=True)
                         row["bb"] = bb.compute_braille_output_metrics(pb, gold, f"grade{g}", "gsm8k", "ascii")
@@ -170,7 +171,7 @@ def main():
                 "braille_share": round(100 * sum(r["braille_share"] for r in rows) / n, 2),
                 "truncated": sum(r["truncated"] for r in rows),
                 "mean_tokens": round(sum(r["n_tokens"] for r in rows) / n, 1)}
-        if cond != "en_en":
+        if not cond.startswith("en_en"):
             nr = sum(r["runs"] for r in rows)
             summ.update(bb_math_verify=round(100 * sum(r["bb"].get("math_verify", 0) for r in rows) / n, 2),
                         bb_wrote_english=round(100 * sum(r["bb"]["wrote_english"] for r in rows) / n, 2),
