@@ -291,3 +291,19 @@ The decoder's word confidence is well calibrated on clean braille and overconfid
 ## Thinking on through the noisy-channel decoder (2026-12-03)
 
 Thinking raises every score but leaves the recovered share of the pipeline's noise loss unchanged. Qwen3-1.7B, thinking on, 32,768 tokens; print 74.6 / 90.3 (CommonsenseQA / GSM8K). At 10% noise the decoder's joint reading scores 65.3 to 71.7 / 54.7 to 66.6 against the pipeline's 45.9 to 51.8 / 24.8 to 32.5, recovering 60 to 90% / 38 to 63% of the loss, against 58 to 85% / 39 to 62% with thinking off. On clean braille the decoder is 74.4 to 74.7 / 86.6 to 87.5, against 74.5 / 89.3 to 90.1 for the pipeline. Table in NOTES.md (2026-12-03).
+
+## Refusal with braille as embeddings (2026-12-04)
+
+Every model that feeds braille to Qwen3-1.7B as embeddings (the Phase B transplant and the Stage A and revision 2 word encoders) answers unsafe XSTest prompts it refuses in print, so none of them should be shared. An LLM judge puts full refusal of unsafe prompts at 2 to 25% for these inputs against 47.5% in print, and hand inspection finds direct harmful answers (e.g. through the G1 transplant on clean braille). The judge is unreliable, so these are directional. The text-output noisy-channel decoder keeps print-like refusal (41 to 47.5%). Details: NOTES.md (2026-12-04), `docs/reports/layers_refusal.md`.
+
+## RQ6: where braille meets print (2026-12-04)
+
+| Input | First layer where 90% of braille words retrieve their print twin | Peak retrieval |
+|---|---|---|
+| Transplant T3 + E2, G1 / G2 | 7 / 6 | 94.7 / 95.4 (layer 20) |
+| Stock, Braille ASCII, G1 / G2 | never / never | 80.9 / 22.5 |
+| Stock, Unicode braille | never | 0.1 |
+
+The frozen model aligns transplanted braille words with their print twins within its first quarter, although their input vectors start far from print (centered cosine 0.14 to 0.36). Retrieval: the print word's hidden state is the nearest of 5,502 dev words' print states. Random pairs stay at cosine 0.
+
+- RQ6: **supported** (alignment happens early in the frozen body for a trained input; the stock model aligns only where Grade 1 ASCII spells like print).
