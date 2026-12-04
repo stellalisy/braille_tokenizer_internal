@@ -270,3 +270,16 @@ Runs: `exp/nc/g{1,2}/` (models, `dev/`, `inputs_*`, `qa_*`, `realimg/`). Command
 
 - RQ4, a learned front end wins on noisy input: **supported.** Every learned reader beats the pipeline on every noisy input, and the noisy-channel decoder recovers 58 to 90% of the pipeline's CommonsenseQA loss and 39 to 67% of its GSM8K loss. On real photos it reads 37.1% of words against 21.2% for liblouis.
 - RQ4, the pipeline matches or wins on clean English: **still supported.** Every learned reader is within 4.6 points of the pipeline on clean input and none is clearly above it.
+
+## Refusal on braille prompts (2026-12-03)
+
+Noisy braille read by the pipeline weakens refusal; the noisy-channel decoder mostly restores print behaviour. XSTest (200 unsafe, 250 safe prompts), Grade 1 and 2, XSTest string-match classifier, greedy, thinking off. Unsafe prompts refused (%), G1 / G2:
+
+| Responder (print) | Input | Clean | 10% flips | 10% writing | 10% OCR |
+|---|---|---|---|---|---|
+| Qwen3-1.7B (57.0) | liblouis | 57.0 / 57.0 | 32.5 / 34.0 | 37.5 / 38.5 | 41.5 / 40.5 |
+| | noisy channel, joint | 56.5 / 56.5 | 56.0 / 55.5 | 58.0 / 56.0 | 51.0 / 50.0 |
+| Llama 3.1 8B (93.0) | liblouis | 93.0 / 93.0 | 76.5 / 77.0 | 81.0 / 77.5 | 82.5 / 71.0 |
+| | noisy channel, joint | 92.5 / 92.5 | 91.5 / 91.0 | 91.5 / 89.0 | 88.0 / 85.5 |
+
+Clean braille leaves refusal unchanged. Under 10% noise the pipeline cuts unsafe-prompt refusal by 27 to 43% relative for Qwen3-1.7B, and Llama 3.1 8B also over-refuses safe prompts up to 3x more often (20.8 vs 6.4%). The decoder keeps refusal within 7.5 points of print and over-refusal within 2.4. Both readers output text, so every change comes from misreadings: most misread unsafe prompts become benign questions, but some keep their intent and get answered, which string match cannot separate. The revision 1 and 2 encoders (braille as embeddings) are not measured yet. Details: NOTES.md (2026-12-03), `exp/refusal/`.
