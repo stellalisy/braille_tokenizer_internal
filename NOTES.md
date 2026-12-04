@@ -650,3 +650,11 @@ Full report, tables and commands: `docs/reports/layers_refusal.md` (commits ee2a
 - Stock model, Braille ASCII: Grade 1 starts aligned (cosine 0.80) because it spells words like print, and plateaus at about 80% retrieval; Grade 2 contractions cap it at 22%. Unicode braille never aligns (0%).
 - Word encoders pass print token embeddings, so they match print by construction (cosine 0.98 to 0.99).
 - The logit lens does not separate the inputs (even print words are the lens top-1 only at layer 0), so the figure uses retrieval. Figure: `docs/reports/fig_layers.pdf`.
+
+## Clean-number cost: masking numbers from the print prior does not help either (2026-12-04)
+
+Last attempt at the clean GSM8K cost (NOTES 2026-12-02). For words with a digit in any candidate, the print prior scores the text with every digit run replaced by one placeholder digit, so the LLM can judge whether a number belongs there but not which number (`scripts/nc_gate.py`, rows `mask|m`; QA-domain dev set; `exp/nc/g{1,2}/dev/gate_qa3_*.json`).
+
+Digit words, report half, clean / flips / writing / OCR, G1 Qwen3-1.7B: current setting 98.5 / 91.0 / 91.0 / 88.8; masked 99.1 / 90.4 / 88.8 / 85.7. Same pattern for both grades and both LLMs: masking fixes some clean numbers (G2 Qwen clean digit words 99.4 to 100) but loses 1 to 5 points on noisy ones, and the all-word tune mean drops 0.07 to 0.15 points in every case.
+
+So the LLM's view of a number's value is useful under noise: context does constrain numbers (repeated quantities, totals, units), and on clean input the same preference occasionally overrides a correct reading. With no dev-supported fix among four families (digit keep / no LLM, confidence gates, digit-only gates and LLM weights, masked values), the item is closed: the clean GSM8K cost of 0.9 to 4.6 points stays as a documented limitation. GPU time 2.3 h.
