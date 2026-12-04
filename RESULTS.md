@@ -247,7 +247,7 @@ A noisy-channel decoder recovers most of what noise costs the pipeline on Common
 
 - **Against revision 2**, with Qwen3-1.7B the noisy-channel decoder recovers 58 to 85% of the CommonsenseQA loss (revision 2: 39 to 67%) and 39 to 62% of the GSM8K loss (27 to 56%). The largest relative gain is GSM8K under OCR noise (49.1 vs 42.5 in G1, 50.3 vs 43.6 in G2, both about 15%).
 - **Math stays hard.** One wrong number breaks a GSM8K problem, so even with Llama 3.1 8B under 10% noise GSM8K reaches 56 to 65 against 84.5 in print.
-- **Clean cost.** On clean braille the priors cost 0 to 0.4 points on CommonsenseQA and 0.9 to 4.6 on GSM8K, mostly by rewriting correct numbers into more typical ones. No restriction tuned on dev (including a GSM8K-train dev set) fixes this without losing more under noise.
+- **Clean cost.** On clean braille the decoder is 0 to 0.4 points below the pipeline on CommonsenseQA and 0.9 to 4.6 on GSM8K, mostly by rewriting correct numbers into more typical ones. No restriction tuned on dev (including a GSM8K-train dev set) fixes this without losing more under noise.
 - **The decoding LLM matters less than the answering LLM.** Swapping the decoder between Qwen3-1.7B and Llama 3.1 8B moves noisy scores by 0 to 4 points; swapping the answering model moves them by 2 to 7.
 
 **The braille prior (dev word accuracy, 10% noise, mean of flips / writing / OCR, per-word rescoring).** A 6-layer cell language model that never sees print lifts word accuracy from 81.9 to 92.0 (G1; G2 81.6 to 90.3), against 93.2 (92.7) for Qwen3-1.7B as the only prior. Combined with an LLM it adds 1.2 (0.9) points with Qwen3-1.7B and 0.4 (0.3) with Llama 3.1 8B. The explicit channel likelihood scores only 64 alone but is the best likelihood once both priors are present. Joint decoding adds 0.2 to 2.9 points over per-word rescoring. The correct spelling is among the 16 candidates for about 96% of words, which caps all of these.
@@ -269,4 +269,4 @@ Runs: `exp/nc/g{1,2}/` (models, `dev/`, `inputs_*`, `qa_*`, `realimg/`). Command
 ### Hypotheses (update)
 
 - RQ4, a learned front end wins on noisy input: **supported.** Every learned reader beats the pipeline on every noisy input, and the noisy-channel decoder recovers 58 to 90% of the pipeline's CommonsenseQA loss and 39 to 67% of its GSM8K loss. On real photos it reads 37.1% of words against 21.2% for liblouis.
-- RQ4, the pipeline matches or wins on clean English: **still supported.** Every learned reader is 0 to 4.6 points below the pipeline on clean input.
+- RQ4, the pipeline matches or wins on clean English: **still supported.** Every learned reader is within 4.6 points of the pipeline on clean input and none is clearly above it.
