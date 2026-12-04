@@ -626,7 +626,7 @@ CommonsenseQA / GSM8K; "recovered" as in RESULTS.md, (decoder - pipeline) / (pri
 | 2 | 10% writing | 47.2 / 27.8 | 70.0 / 62.3 | 83% / 55% | 82% / 53% |
 | 2 | 10% OCR | 49.7 / 32.5 | 65.3 / 54.7 | 63% / 38% | 58% / 39% |
 
-- **Thinking helps the decoder's output about as much as print.** Noisy GSM8K goes from 49 to 60 (off) to 55 to 67 (on); the recovered share moves by at most 5 points.
+- **Thinking helps the decoder's output about as much as print.** Noisy GSM8K goes from 49 to 60 (off) to 55 to 67 (on); the recovered share moves by at most 6 points.
 - **Thinking does not repair what the decoder gets wrong.** If the model could reason past residual misreadings, the recovered share would rise with thinking; it does not.
 - **The pipeline gains little from thinking under noise** (GSM8K 25 to 33 vs 21 to 29 off): thinking cannot reconstruct heavily garbled liblouis output either.
 - **The clean GSM8K cost persists** (90.1 → 86.6 in G1, 89.3 → 87.5 in G2).
