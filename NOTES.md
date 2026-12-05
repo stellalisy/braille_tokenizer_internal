@@ -692,3 +692,17 @@ Test, CER % / BLEU-4, 10% of tones kept (no tones):
 - **Caveats.** One seed, one test sample. Vision-Braille v2's 83.28 headline is on an unreleased passage-level set; v2 scores below v1 here even with its model card's prompt and sampling (a first run with the wrong template is discarded). Possible overlap of v2's training data with our test sentences would favour v2. Our reader trains on the full 505k-sentence corpus.
 
 GPU time 2.2 h.
+
+## Bootstrap confidence intervals for the headline comparisons (2026-12-04)
+
+`scripts/bootstrap_ci.py` (`brltok/bootstrap.py`, tested; `exp/ci/ci.json`): 95% percentile intervals, 10,000 resamples (BLEU 1,000), seed 0. QA items, photo images and Chinese sentences are resampled; comparisons are paired (both systems on the same resampled items). Paired differences below are in points, [95% interval].
+
+**Every noisy-input gain holds.** Revision 3 joint decoding against the liblouis pipeline, all 24 noisy QA cells (2 LLMs x 2 grades x 3 noise types x 2 datasets): +15.0 to +40.0, smallest lower bound +11.8 (Qwen G2 OCR CSQA, +15.0 [11.8, 18.2]). Against revision 2 n-best rescoring (Qwen3-1.7B, 12 noisy cells): +3.3 to +6.8, every interval above zero; the smallest is G1 writing GSM8K, +3.3 [1.0, 5.5]. With thinking on, against the pipeline (10 noisy cells with per-item scores): +13.7 to +41.1, smallest lower bound +10.6.
+
+**Clean cost on GSM8K is real for three of four cells.** Against the pipeline on clean braille: Qwen G1 -2.3 [-3.3, -1.2], Qwen G2 -1.0 [-2.1, +0.2] (not significant), Llama G1 -4.6 [-5.9, -3.4], Llama G2 -2.6 [-3.6, -1.5]; thinking on G1 -3.6 [-5.1, -2.1], G2 -1.8 [-3.3, -0.3]. Clean CommonsenseQA: no difference in any cell (all intervals contain 0). Clean, revision 3 against revision 2: no difference.
+
+**Real photos** (word accuracy, images resampled): G1 joint with the OCR channel 37.1 [32.4, 41.8] against liblouis 21.2 [17.3, 25.2] and the revision 2 token reader 27.8 [23.4, 32.3]; paired gains +16.0 [13.0, 19.0] over liblouis and +9.4 [6.8, 12.1] over revision 2. G2 (44 images): +12.3 to +15.8 over liblouis, +6.4 to +9.9 over revision 2, every interval above zero.
+
+**Chinese** (10% of tones kept, sentences resampled): ours CER 2.87 [2.47, 3.33], BLEU 94.8 [94.3, 95.2]; Vision-Braille mT5 25.6 [24.9, 26.3] / 59.8 [58.8, 60.7]; Vision-Braille Qwen3-8B 33.6 [26.2, 42.3] / 68.1 [65.5, 70.3]. Paired CER difference against mT5 -22.7 [-23.4, -22.1]. No tones: the same within 0.1.
+
+Not covered: thinking-on CommonsenseQA for clean and flip inputs (the Phase A thinking run's per-item files predate choice scoring), and the dev-set ablations (E1 to E3), which are tuning results, not test claims. CPU only, 0.5 h.

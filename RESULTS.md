@@ -317,3 +317,7 @@ A 4.2M-parameter braille output head on the frozen Qwen3-1.7B makes it answer GS
 On Chinese braille where writers drop tones, the learned front end wins outright, as the outline predicted. The noisy-channel reader reaches 2.9% CER / 94.8 BLEU with 10% of tones kept (2.9 / 94.6 with none), against 25.6 / 59.8 for the best released Vision-Braille model and over 100% CER for liblouis back-translation, on 2,000 test sentences. The tone channel and the Qwen3-1.7B print prior together take the reader from 4.4 to 2.9% CER; the braille prior adds nothing without cell noise. One seed. Details: NOTES.md (2026-12-04), `docs/reports/chinese.md`.
 
 - RQ4, a learned front end wins on Chinese braille with dropped tones: **supported.**
+
+## Confidence intervals (2026-12-04)
+
+All headline gains survive 95% paired bootstrap intervals (`exp/ci/ci.json`; details NOTES.md 2026-12-04). The noisy-channel decoder beats the pipeline in all 24 noisy QA cells (smallest lower bound +11.8 points) and revision 2 rescoring in all 12 (+3.3 to +6.8, smallest lower bound +1.0). On real photos it gains +16.0 [13.0, 19.0] words per hundred over liblouis and +9.4 [6.8, 12.1] over revision 2 (G1). On Chinese its CER is 2.9 [2.5, 3.3] against 25.6 [24.9, 26.3] for Vision-Braille mT5. The clean GSM8K cost is significant in three of four model-grade cells (-1.0 to -4.6 points); clean CommonsenseQA shows no difference.
