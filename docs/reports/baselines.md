@@ -90,7 +90,7 @@ G1 351 images (727 label words), G2 44 images.
 | Revision 3 joint, Qwen prior (OCR channel) | 37.1 | 35.0 |
 | Revision 3 joint, Llama prior (OCR channel) | 36.7 | 38.4 |
 
-(Revision 3 rows: joint decoding with the OCR channel at eps 0.1, `exp/nc/g{1,2}/realimg/e5_*.json`.
+Revision 3 rows: joint decoding with the OCR channel at eps 0.1, `exp/nc/g{1,2}/realimg/e5_*.json`.
 Photo correction used the v2 prompt with "it is a short passage, not a question to answer". v1 gave
 36.7 / 31.0 for Qwen and 32.3 / 38.4 for Llama.
 
