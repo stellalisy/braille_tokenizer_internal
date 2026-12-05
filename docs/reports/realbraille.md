@@ -62,7 +62,7 @@ detects English pages (`exp/realbraille/angelina_gold.jsonl`); kept for the reco
   (10,000 draws over paragraphs, seed 0), plus paired intervals for differences. Results are in
   `exp/realbraille/nls_bootstrap.json`. It rescores from the saved readings after mapping typographic
   quotes in the print to ASCII: the scorer keeps only the ASCII apostrophe, and the raw scores in the
-  per-condition summaries undercount every reader by 1.2 to 1.4 points.
+  per-condition summaries undercount every reader by 0.7 to 1.4 points.
 
 ## Results
 
@@ -94,8 +94,8 @@ Paired differences (percentage points, 95% CI):
     URLs.
   - Some residual errors on every reader are alignment noise in the print: obfuscated e-mail
     addresses ("[email protected]") and differing phone numbers.
-- **Real braille with simulated recognizer noise.** The decoder's gain over liblouis (+19.9) matches
-  the size seen on liblouis braille under simulated noise, so the noise results are not an artefact of
+- **Real braille with simulated recognizer noise.** The decoder keeps a large gain over liblouis
+  (+19.9) when the noise is applied to human-produced braille, so the noise results do not depend on
   liblouis-generated test braille. The noise itself is still simulated.
 
 ## Commands
