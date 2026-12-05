@@ -706,3 +706,16 @@ GPU time 2.2 h.
 **Chinese** (10% of tones kept, sentences resampled): ours CER 2.87 [2.47, 3.33], BLEU 94.8 [94.3, 95.2]; Vision-Braille mT5 25.6 [24.9, 26.3] / 59.8 [58.8, 60.7]; Vision-Braille Qwen3-8B 33.6 [26.2, 42.3] / 68.1 [65.5, 70.3]. Paired CER difference against mT5 -22.7 [-23.4, -22.1]. No tones: the same within 0.1.
 
 Not covered: thinking-on CommonsenseQA for clean and flip inputs (the Phase A thinking run's per-item files predate choice scoring), and the dev-set ablations (E1 to E3), which are tuning results, not test claims. CPU only, 0.5 h.
+
+## Correcting liblouis output is not enough on QA; on photos it ties the decoder (2026-12-04)
+
+Full report: `docs/reports/baselines.md` (commits c6127c9, a040232, 5d934a6, f873a1b, 1a0e787); results `exp/baselines/`. Two correctors on liblouis back-translation, then the same answering LLM: a spell checker (`brltok/spellfix.py`, edit distance up to 2, dictionary from our training corpus, numbers untouched) and an LLM correction pass by the answering model itself (question corrected alone with "do not answer or solve it"; choices corrected together as lettered lines; a first prompt that corrected each choice separately made Llama answer instead of correct and was discarded).
+
+**QA: share of the pipeline's noise loss won back, across all 12 noisy rows per method (CommonsenseQA / GSM8K):** spell check -2 to 17% / -5 to 2%; LLM correction by Qwen3-1.7B 14 to 25% / -3 to 2%; by Llama 3.1 8B 30 to 35% / -8 to -3%; revision 3 joint 58 to 90% / 40 to 67%. The decoder leads every corrector by 9 to 40 points in every noisy cell.
+- LLM correction never helps GSM8K: it cannot recover garbled numbers and sometimes rewrites correct ones.
+- It also hurts clean input: Llama rewrites 66 to 79% of clean questions (clean CommonsenseQA 71.0 to 64.9).
+- The spell checker changes most noisy questions but rarely to the right word.
+
+**Real photos: LLM correction ties the decoder.** Word accuracy, G1 (351 images): liblouis 21.2, spell check 32.2, LLM correction 35.2 (Qwen) / 35.9 (Llama), revision 3 joint with OCR channel 37.1 / 36.7. Paired bootstrap (`scripts/bootstrap_photos_correctors.py`, `exp/ci/photos_vs_correctors.json`): decoder minus LLM correction +1.9 [-2.3, +6.3] (Qwen) and +0.8 [-3.5, +5.3] (Llama), not significant; decoder minus spell check +5.0 [2.0, 8.0] and +4.5 [1.7, 7.4]. G2 (44 images): minus LLM correction +6.2 [0.3, 10.9] (Qwen) and +0.2 [-6.6, 7.6] (Llama).
+
+Reading: on long QA items with noise spread over many words, picking among the reader's candidates with an LLM prior beats asking an LLM to rewrite liblouis output by a wide margin. On short photo labels (2 to 10 words, often heavily garbled), the rewriting LLM does as well. The photo claim must therefore be "far better than liblouis and the spell checker, tied with LLM post-correction". GPU time 1.0 h.

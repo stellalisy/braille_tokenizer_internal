@@ -321,3 +321,7 @@ On Chinese braille where writers drop tones, the learned front end wins outright
 ## Confidence intervals (2026-12-04)
 
 All headline gains survive 95% paired bootstrap intervals (`exp/ci/ci.json`; details NOTES.md 2026-12-04). The noisy-channel decoder beats the pipeline in all 24 noisy QA cells (smallest lower bound +11.8 points) and revision 2 rescoring in all 12 (+3.3 to +6.8, smallest lower bound +1.0). On real photos it gains +16.0 [13.0, 19.0] words per hundred over liblouis and +9.4 [6.8, 12.1] over revision 2 (G1). On Chinese its CER is 2.9 [2.5, 3.3] against 25.6 [24.9, 26.3] for Vision-Braille mT5. The clean GSM8K cost is significant in three of four model-grade cells (-1.0 to -4.6 points); clean CommonsenseQA shows no difference.
+
+## Correction baselines (2026-12-04)
+
+Correcting liblouis output before answering recovers little of what noise costs: on CommonsenseQA a spell checker wins back at most 17% of the pipeline's noise loss and LLM self-correction at most 35%, and on GSM8K neither wins back anything, against 58 to 90% and 40 to 67% for the noisy-channel decoder (it leads every corrector by 9 to 40 points in every noisy cell). LLM correction also hurts clean input (Llama 3.1 8B: clean CommonsenseQA 71.0 to 64.9). On real photos, however, LLM correction ties the decoder: G1 35.2 to 35.9 against 36.7 to 37.1 words per hundred, a paired difference of +0.8 to +1.9 points whose 95% intervals include zero; the decoder does beat the spell checker (+4.5 to +5.0, significant). Details: NOTES.md (2026-12-04), `docs/reports/baselines.md`.
