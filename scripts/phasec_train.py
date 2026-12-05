@@ -41,6 +41,13 @@ from brltok.phasec_t4 import WordCellEncoder, base_hash, build_t4, span_words, w
 from brltok.splice import Braille, build, qa_segments  # noqa: E402
 from phaseB_train import PREFIX, SUFFIX, Table, load_tok, qa_example  # noqa: E402
 
+def ascii6(braille: str) -> str:
+    """Braille ASCII of a span; dots 7 and 8 (rare in the training braille, absent from the test inputs)
+    are dropped because Braille ASCII has no characters for them."""
+    return to_ascii("".join(chr(0x2800 + ((ord(c) - 0x2800) & 63)) if 0x2800 <= ord(c) <= 0x28FF else c
+                            for c in normalize(braille)))
+
+
 LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
 
 
@@ -171,13 +178,13 @@ def main():
 
     def ex_tr(r):
         if a.mode == "plain":
-            return Plain(PREFIX + to_ascii(normalize(r[f"g{g}"])) + SUFFIX, " " + r["text"])
+            return Plain(PREFIX + ascii6(r[f"g{g}"]) + SUFFIX, " " + r["text"])
         return mk([PREFIX, Braille(r[f"g{g}"], r["text"]), SUFFIX], " " + r["text"])
 
     def ex_qa(r):
         if a.mode == "plain":
-            rec = {"braille_question": to_ascii(normalize(r[f"g{g}_question"])),
-                   "braille_choices": [to_ascii(normalize(c)) for c in r.get(f"g{g}_choices", [])]}
+            rec = {"braille_question": ascii6(r[f"g{g}_question"]),
+                   "braille_choices": [ascii6(c) for c in r.get(f"g{g}_choices", [])]}
             ex = Plain(chat(bb.make_braille_prompt(r["ds"], rec, bb.CONFIGS[f"G{g}-EN"], "ascii")), r["response"] + eos)
         else:
             segs, tgt = qa_example(bb, chat, r, g, eos)
