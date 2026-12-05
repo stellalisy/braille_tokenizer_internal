@@ -69,12 +69,13 @@ def main():
     ap.add_argument("--conds", default="p0,p10,w10,o10")
     ap.add_argument("--version", default="v2", choices=["v1", "v2"])
     ap.add_argument("--tag", default="llmfix2")
+    ap.add_argument("--tensor-parallel-size", type=int, default=1, help="GPUs for one model (large models)")
     a = ap.parse_args()
     from vllm import LLM, SamplingParams
     from realimg_score import score
     t0 = time.time()
     llm = LLM(model=a.model, revision=a.revision, dtype="bfloat16", seed=0, max_model_len=4096,
-              gpu_memory_utilization=0.85)
+              gpu_memory_utilization=0.85, tensor_parallel_size=a.tensor_parallel_size)
     tok = llm.get_tokenizer()
     kw = {"enable_thinking": False} if "Qwen3" in a.model else {}
 
