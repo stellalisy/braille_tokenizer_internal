@@ -311,3 +311,9 @@ The frozen model aligns transplanted braille words with their print twins within
 ## Phase D: writing braille (2026-12-04)
 
 A 4.2M-parameter braille output head on the frozen Qwen3-1.7B makes it answer GSM8K in braille: 48.5 / 56.6% correct after liblouis back-translation (G1 / G2) for print questions and 47.4 / 51.4% for braille questions, against 0 to 4% for the stock model asked to answer in braille. Print accuracy is unchanged with the head off (82.9) and 0.6 to 1.5 points lower with it on. Exact liblouis round trip of generated braille: 99.2% (G1), about 93% (G2). Repetition loops to the 2,048-token limit cause most remaining failures (10 to 19% of items). One seed. Details: NOTES.md (2026-12-04), `docs/reports/phaseD.md`.
+
+## Phase E: Chinese braille with dropped tones (2026-12-04)
+
+On Chinese braille where writers drop tones, the learned front end wins outright, as the outline predicted. The noisy-channel reader reaches 2.9% CER / 94.8 BLEU with 10% of tones kept (2.9 / 94.6 with none), against 25.6 / 59.8 for the best released Vision-Braille model and over 100% CER for liblouis back-translation, on 2,000 test sentences. The tone channel and the Qwen3-1.7B print prior together take the reader from 4.4 to 2.9% CER; the braille prior adds nothing without cell noise. One seed. Details: NOTES.md (2026-12-04), `docs/reports/chinese.md`.
+
+- RQ4, a learned front end wins on Chinese braille with dropped tones: **supported.**

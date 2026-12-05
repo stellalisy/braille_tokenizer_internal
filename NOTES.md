@@ -669,3 +669,26 @@ With a braille output head on the frozen model, Qwen3-1.7B writes GSM8K solution
 - **Validity.** 97 to 98% of output tokens are braille; 99.6 to 100% of braille runs back-translate without undefined cells; exact liblouis round trip 99.2% (G1) and about 93% (G2).
 - **Main failure.** 10 to 19% of items hit the 2,048-token limit in repetition loops; without them G1 print-question accuracy is 57%.
 - Not done: loop fix, noisy input, more seeds. GPU time 6.4 h.
+
+## Phase E: Chinese braille with dropped tones (2026-12-04)
+
+The noisy-channel reader turns tone-dropped Chinese braille into characters at 2.9% CER and 94.8 BLEU, against 25.6% CER / 59.8 BLEU for the best released Vision-Braille model on the same 2,000 test sentences; liblouis back-translation fails. Full report: `docs/reports/chinese.md` (commits b820600, 721ef26, 5f31b53); results `exp/zh/`, data `data/zh/` (Vision-Braille sentence corpora, Apache-2.0; 505,866 train, dev, 2,000 test).
+
+Test, CER % / BLEU-4, 10% of tones kept (no tones):
+| Method | 10% tones | No tones |
+|---|---|---|
+| liblouis zhcn-g1 back-translation | 227.8 / 0.8 | 241.8 / 0.3 |
+| liblouis, then Qwen3-1.7B rewrite | 232.2 / 0.9 | 247.0 / 0.5 |
+| Vision-Braille v1 mT5-small (released) | 25.6 / 59.8 | 25.9 / 59.3 |
+| Vision-Braille v2 Qwen3-8B (released), greedy | 33.6 / 68.1 | 30.9 / 70.9 |
+| Ours, reader's top reading | 4.4 / 91.7 | 4.5 / 91.5 |
+| Ours, full (reader + tone channel + braille prior + Qwen3-1.7B prior) | 2.9 / 94.8 | 2.9 / 94.6 |
+| Best of 16 candidates (ceiling) | 2.1 / 96.2 | 2.2 / 96.1 |
+
+- **Sentence-level decoding.** Braille and Chinese word counts agree in only 548 of 3,000 dev sentences, so the reader proposes 16 whole-sentence candidates; weights tuned on dev.
+- **The tone channel and the print prior help only together** (CER 4.4 to 2.9, two thirds of the way to the ceiling). The braille prior adds nothing here (0.07 points): there is no cell noise, so it can only judge tones.
+- **liblouis cannot parse syllables without a tone cell** (CER above 100%) and writes one fixed character per syllable even with every tone (68.3% CER). This is the outline's predicted case where the pipeline is weak.
+- **Leakage check.** 4 of 2,000 test sentences appear in training; mean 8-character n-gram overlap of a test sentence with all training sentences is 2.1%, and 0.3% of test sentences overlap more than 90%. The released mT5 scores 59.8 BLEU on our sample against 62.3 reported in their paper, so the sample is representative.
+- **Caveats.** One seed, one test sample. Vision-Braille v2's 83.28 headline is on an unreleased passage-level set; v2 scores below v1 here even with its model card's prompt and sampling (a first run with the wrong template is discarded). Possible overlap of v2's training data with our test sentences would favour v2. Our reader trains on the full 505k-sentence corpus.
+
+GPU time 2.2 h.
