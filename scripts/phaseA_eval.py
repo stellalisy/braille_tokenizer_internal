@@ -48,6 +48,7 @@ def main():
     ap.add_argument("--no-chat", action="store_true", help="raw prompt, no chat template (diagnostic)")
     ap.add_argument("--chunk", type=int, default=256, help="items per saved chunk (resume granularity)")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--tensor-parallel-size", type=int, default=1, help="GPUs for one model (large models)")
     a = ap.parse_args()
 
     sys.path.insert(0, os.path.join(a.bb, "src"))
@@ -60,7 +61,8 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     llm = LLM(model=a.model, revision=a.revision, dtype="bfloat16", seed=a.seed,
               max_model_len=a.max_model_len, enable_prefix_caching=True,
-              gpu_memory_utilization=0.85)   # default (1.0) left no room for activations: OOM
+              gpu_memory_utilization=0.85,   # default (1.0) left no room for activations: OOM
+              tensor_parallel_size=a.tensor_parallel_size)
     tok = llm.get_tokenizer()
     sp = SamplingParams(temperature=0.0, max_tokens=a.max_tokens, seed=a.seed)
 
