@@ -711,7 +711,7 @@ Not covered: thinking-on CommonsenseQA for clean and flip inputs (the Phase A th
 
 Full report: `docs/reports/baselines.md` (commits c6127c9, a040232, 5d934a6, f873a1b, 1a0e787); results `exp/baselines/`. Two correctors on liblouis back-translation, then the same answering LLM: a spell checker (`brltok/spellfix.py`, edit distance up to 2, dictionary from our training corpus, numbers untouched) and an LLM correction pass by the answering model itself (question corrected alone with "do not answer or solve it"; choices corrected together as lettered lines; a first prompt that corrected each choice separately made Llama answer instead of correct and was discarded).
 
-**QA: share of the pipeline's noise loss won back, across all 12 noisy rows per method (CommonsenseQA / GSM8K):** spell check -2 to 17% / -5 to 2%; LLM correction by Qwen3-1.7B 14 to 25% / -3 to 2%; by Llama 3.1 8B 30 to 35% / -8 to -3%; revision 3 joint 58 to 90% / 40 to 67%. The decoder leads every corrector by 9 to 40 points in every noisy cell.
+**QA: share of the pipeline's noise loss won back, across all 12 noisy rows per method (CommonsenseQA / GSM8K):** spell check -2 to 17% / -5 to 2%; LLM correction by Qwen3-1.7B 14 to 25% / -3 to 2%; by Llama 3.1 8B 30 to 35% / -8 to -3%; revision 3 joint 58 to 90% / 40 to 67%. The decoder leads every corrector by 8 to 40 points in every noisy cell.
 - LLM correction never helps GSM8K: it cannot recover garbled numbers and sometimes rewrites correct ones.
 - It also hurts clean input: Llama rewrites 66 to 79% of clean questions (clean CommonsenseQA 71.0 to 64.9).
 - The spell checker changes most noisy questions but rarely to the right word.
