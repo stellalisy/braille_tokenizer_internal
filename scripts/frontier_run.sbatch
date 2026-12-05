@@ -18,6 +18,6 @@ export CUDA_HOME=/gpfs/software/cuda/13.0.0
 export PATH="$CUDA_HOME/bin:$PATH"
 PATH=$(echo "$PATH" | tr ":" "\n" | while read -r d; do [ -r "$d" ] && [ -x "$d" ] && echo "$d"; done | paste -sd:); export PATH
 cd "$BRL_ROOT"
-nvidia-smi --query-gpu=name --format=csv,noheader | head -1
+nvidia-smi -i 0 --query-gpu=name --format=csv,noheader
 "$@"
 echo DONE
