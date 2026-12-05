@@ -51,7 +51,13 @@ def parse_choices(reply: str, n: int):
         if m:
             got.setdefault(m.group(1).upper(), m.group(2))
     letters = "ABCDE"[:n]
-    return [got[L] for L in letters] if all(L in got for L in letters) else None
+    if all(L in got for L in letters):
+        return [got[L] for L in letters]
+    # noisy input garbles the letter markers themselves; accept exactly n lines in order
+    lines = [ln.strip() for ln in reply.splitlines() if ln.strip()]
+    if len(lines) == n:
+        return [CHOICE.match(ln).group(2) if CHOICE.match(ln) else ln for ln in lines]
+    return None
 
 
 def main():
