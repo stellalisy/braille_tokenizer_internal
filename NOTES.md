@@ -719,3 +719,22 @@ Full report: `docs/reports/baselines.md` (commits c6127c9, a040232, 5d934a6, f87
 **Real photos: LLM correction ties the decoder.** Word accuracy, G1 (351 images): liblouis 21.2, spell check 32.2, LLM correction 35.2 (Qwen) / 35.9 (Llama), revision 3 joint with OCR channel 37.1 / 36.7. Paired bootstrap (`scripts/bootstrap_photos_correctors.py`, `exp/ci/photos_vs_correctors.json`): decoder minus LLM correction +1.9 [-2.3, +6.3] (Qwen) and +0.8 [-3.5, +5.3] (Llama), not significant; decoder minus spell check +5.0 [2.0, 8.0] and +4.5 [1.7, 7.4]. G2 (44 images): minus LLM correction +6.2 [0.3, 10.9] (Qwen) and +0.2 [-6.6, 7.6] (Llama).
 
 Reading: on long QA items with noise spread over many words, picking among the reader's candidates with an LLM prior beats asking an LLM to rewrite liblouis output by a wide margin. On short photo labels (2 to 10 words, often heavily garbled), the rewriting LLM does as well. The photo claim must therefore be "far better than liblouis and the spell checker, tied with LLM post-correction". GPU time 1.0 h.
+
+## Real human-produced braille: NLS Braille Book Review (2026-12-04)
+
+Full report: `docs/reports/realbraille.md` (commits 1f97cbf, 7968a3b, a4a3e34); results `exp/realbraille/`, data `data/realbraille/` (outside git). GPU time 3.2 h.
+
+Source: five 2025 issues of the NLS *Braille Book Review*, published by the National Library Service as BRF (Grade 2, NLS's own production, not our liblouis) and as print HTML; public-domain US government work. 548 aligned paragraphs, 73,801 print words; Grade 2 only. Human braille differs from liblouis forward translation of the same print in 1.1% of cells and 3.3% of words (mostly italic indicators on titles and URLs). Readers: liblouis, revision 2 token reader, revision 3 decoder (Qwen3-1.7B prior). Curly apostrophes in the HTML were normalized before scoring.
+
+Word accuracy [95% bootstrap interval, paragraphs resampled]:
+
+| Reader | Human braille | Human braille + 10% simulated OCR noise | liblouis braille of the same text |
+|---|---|---|---|
+| liblouis | 97.45 [97.30, 97.59] | 69.03 [68.66, 69.41] | 99.60 [99.50, 99.68] |
+| Revision 2 token reader | 96.57 [96.31, 96.79] | 78.83 [78.41, 79.22] | 98.45 [98.28, 98.61] |
+| Revision 3, top reading | 96.87 [96.61, 97.07] | 75.82 [75.39, 76.22] | 98.78 [98.62, 98.93] |
+| Revision 3, joint | 97.23 [96.98, 97.42] | 88.90 [88.53, 89.22] | 99.19 [99.07, 99.30] |
+
+- **Clean human braille: liblouis stays slightly ahead** (decoder minus liblouis -0.23 [-0.39, -0.10]). Every reader loses about 2 points against liblouis braille of the same text.
+- **Noisy human braille: the decoder wins by a wide margin** (+19.9 [19.5, 20.2] over liblouis, +10.1 [9.8, 10.3] over revision 2). The noise result does not depend on liblouis-generated test braille, though the noise itself is still simulated.
+- Checked and unusable: Angelina (Russian except two handwritten math sheets), DSBI (Chinese dot labels, no text), APH public-domain BRFs (gone; made with liblouis-based software), Bookshare / BARD / Sao Mai (membership). No new English braille photos exist that we could use.

@@ -325,3 +325,7 @@ All headline gains survive 95% paired bootstrap intervals (`exp/ci/ci.json`; det
 ## Correction baselines (2026-12-04)
 
 Correcting liblouis output before answering recovers little of what noise costs: on CommonsenseQA a spell checker wins back at most 17% of the pipeline's noise loss and LLM self-correction at most 35%, and on GSM8K neither wins back anything, against 58 to 90% and 40 to 67% for the noisy-channel decoder (it leads every corrector by 8 to 40 points in every noisy cell). LLM correction also hurts clean input (Llama 3.1 8B: clean CommonsenseQA 71.0 to 64.9). On real photos, however, LLM correction ties the decoder: G1 35.2 to 35.9 against 36.7 to 37.1 words per hundred, a paired difference of +0.8 to +1.9 points whose 95% intervals include zero; the decoder does beat the spell checker (+4.5 to +5.0, significant). Details: NOTES.md (2026-12-04), `docs/reports/baselines.md`.
+
+## Human-produced braille (2026-12-04)
+
+On real human-produced Grade 2 braille (NLS *Braille Book Review*, 548 paragraphs, 73,801 words), liblouis reads clean text slightly better than the noisy-channel decoder (97.45 vs 97.23 word accuracy, difference -0.23 [-0.39, -0.10]), and the decoder wins by 19.9 points [19.5, 20.2] once 10% simulated OCR noise is added (88.9 vs 69.0; +10.1 over revision 2). The noise result therefore does not rest on liblouis-generated test braille. Human braille differs from liblouis output in 3.3% of words. Details: NOTES.md (2026-12-04), `docs/reports/realbraille.md`.
