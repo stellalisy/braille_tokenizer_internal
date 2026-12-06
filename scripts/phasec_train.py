@@ -288,7 +288,7 @@ def main():
         step, history = st["step"], st["history"]
         log.update(st.get("log_extra", {}))
         random.setstate(st["py_rng"])
-        torch.set_rng_state(st["torch_rng"])
+        torch.set_rng_state(st["torch_rng"].cpu())
         print(f"resumed at step {step}", flush=True)
 
     @torch.no_grad()
