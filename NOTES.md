@@ -738,3 +738,31 @@ Word accuracy [95% bootstrap interval, paragraphs resampled]:
 - **Clean human braille: liblouis stays slightly ahead** (decoder minus liblouis -0.23 [-0.39, -0.10]). Every reader loses about 2 points against liblouis braille of the same text.
 - **Noisy human braille: the decoder wins by a wide margin** (+19.9 [19.5, 20.2] over liblouis, +10.1 [9.8, 10.3] over revision 2). The noise result does not depend on liblouis-generated test braille, though the noise itself is still simulated.
 - Checked and unusable: Angelina (Russian except two handwritten math sheets), DSBI (Chinese dot labels, no text), APH public-domain BRFs (gone; made with liblouis-based software), Bookshare / BARD / Sao Mai (membership). No new English braille photos exist that we could use.
+
+## Frontier-scale answerer: a 235B model does not fix noisy braille; the decoder still helps (2026-12-05)
+
+Qwen3-235B-A22B-Instruct-2507-FP8 (revision e156cb4e, TP4 on 4 H200, CUDA 13.0 toolkit for vLLM JIT; `scripts/frontier_run.sbatch`), seed 0, greedy, same prompts and scoring as `phaseA_eval.py`, 8,192 tokens. Full tables, commands: `docs/reports/frontier.md`; runs `exp/frontier/`. 38.3 GPU-hours.
+
+- **As answerer (CommonsenseQA / GSM8K, print 88.5 / 96.4).** On liblouis output at 10% noise it scores 58 to 70 / 44 to 51, losing about half its GSM8K accuracy like the 1.7B and 8B models. Our revision 3 decodings (unchanged, Llama 8B prior) give 78 to 85 / 66 to 74: 55 to 87% of the CommonsenseQA loss and 33 to 56% of the GSM8K loss recovered, close to the small-answerer shares. The clean GSM8K cost persists (91.3 to 93.9 vs 96.2 to 96.6).
+- **235B LLM correction of liblouis output** (baseline_llmfix v2 prompt) adds 7 to 10 points on CommonsenseQA, -1 to +1.7 on GSM8K, and costs about 2 points on clean input. Our decoder beats it in every noisy cell, by 3 to 19 (CommonsenseQA) and 14 to 30 (GSM8K) points.
+- **As direct reader** it partly reads clean Grade 1 braille (GSM8K 75.1 ASCII, 78.6 Unicode), unlike the small models (0 to 5% from Unicode). Grade 2 roughly halves that (47.9 / 63.2) and 10% flips halve it again (18 to 39). All direct conditions stay below liblouis clean and below our decoder under noise.
+- **Real photos (word accuracy G1 / G2).** 235B correcting liblouis reaches 47.9 / 40.4 against 37.1 / 35.0 to 38.4 for our decoder with a small prior; 235B transcribing cells directly 37.8 / 23.2. This compares a 235B corrector to 1.7B/8B priors. Caveats: many photo labels are famous lines a large model can complete from memory, and the corrector invents text (first G1 image "corrected" to "The quick brown fox..."). The matching run (235B as our decoder's print prior, dev-tuned) and a label memorization check are running; see the next entry when done.
+- Decision: the QA claim stands at frontier scale. The photo claim depends on the matching run.
+
+## Phase C: cell encoder T4, stage-2 LoRA, no-distillation ablation (2026-12-05)
+
+Qwen3-1.7B, thinking off, 8,192 tokens, seed 0 (T3 E2 row: seeds 0 to 2), 3,000 steps each. `scripts/phasec_{train,merge,eval}.py`, `scripts/phasec_submit.sh`; runs `exp/phaseC/`. Base weights (LoRA excluded) hash 88a03ccff00f at start and end of every run.
+
+| Row | GSM8K G1 / G2 | CSQA G1 / G2 | 10% flips GSM8K G1 / G2 | 10% flips CSQA G1 / G2 | Print GSM8K / CSQA |
+|---|---|---|---|---|---|
+| T3 E2, stage 1 | 77.2 / 77.8 | 54.7 / 57.1 | 24.3 / 24.7 | 31.6 / 32.8 | 82.4 / 68.3 (frozen) |
+| T4 cell encoder | 53.9 / 48.9 | 36.9 / 33.2 | 17.7 / 16.9 | 23.7 / 24.7 | frozen |
+| T3 E2 + stage-2 LoRA (layers 0 to 3) | 79.4 / 79.3 | 58.1 / 59.4 | 24.0 / 24.1 | 33.7 / 36.5 | 88.5 / 74.4 (G1), 89.8 / 74.4 (G2) |
+| T3 E2 without distillation | 76.0 / 76.7 | 51.4 / 53.4 | 24.5 / 23.8 | 30.7 / 31.0 | frozen |
+| Plain LoRA, stock tokenizer, Braille ASCII | pending | | | | |
+
+- **T4 (one vector per word from a cell encoder) loses 23 to 29 points on GSM8K** and 18 to 24 on CSQA against the rule-unit table. One input vector for a word that spans several print tokens is too little for the frozen model.
+- **Distillation helps a little:** without it GSM8K drops 1.1 to 1.2 and CSQA 3.3 to 3.7.
+- **Stage-2 LoRA mostly improves the model, not the braille reading.** Braille accuracy rises 1.5 to 2.2 (GSM8K) and 2.3 to 3.4 (CSQA), but print rises 6.1 to 7.4 and 6.1. The control (job 569522: unchanged base model through the same print command) gives 82.4 / 68.3, so the print gain is real, not a scoring artifact; the LoRA, trained on the model's own QA answers, changes answer style (GSM8K outputs about 6,500 characters, 53 truncated). The braille-to-print gap widens (G1 GSM8K 5.2 to 9.1). It adds nothing under 10% flips on GSM8K. Extra seeds skipped (gain > 1 point in every cell).
+- Plain-LoRA training crashed twice: 8-dot cells in training braille (fixed: plain mode drops dots 7 and 8, commit 8c87f31) and a resume bug restoring the torch RNG state on GPU (fixed, `.cpu()`). Resubmitted from the step-1,500 checkpoint (jobs 571406 to 571411).
+- GPU time so far about 4.7 hours.

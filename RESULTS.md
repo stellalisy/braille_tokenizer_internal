@@ -329,3 +329,11 @@ Correcting liblouis output before answering recovers little of what noise costs:
 ## Human-produced braille (2026-12-04)
 
 On real human-produced Grade 2 braille (NLS *Braille Book Review*, 548 paragraphs, 73,801 words), liblouis reads clean text slightly better than the noisy-channel decoder (97.45 vs 97.23 word accuracy, difference -0.23 [-0.39, -0.10]), and the decoder wins by 19.9 points [19.5, 20.2] once 10% simulated OCR noise is added (88.9 vs 69.0; +10.1 over revision 2). The noise result therefore does not rest on liblouis-generated test braille. Human braille differs from liblouis output in 3.3% of words. Details: NOTES.md (2026-12-04), `docs/reports/realbraille.md`.
+
+## Frontier-scale answerer (2026-12-05)
+
+A 30x larger answerer does not solve noisy braille, and the noisy-channel decoder still helps it. Qwen3-235B loses about half its GSM8K accuracy on liblouis output at 10% noise (44 to 51 vs 96.4 in print); our decoder's readings recover 55 to 87% of the CommonsenseQA loss and 33 to 56% of the GSM8K loss, and beat the 235B model correcting liblouis output itself in every noisy cell (by 3 to 19 and 14 to 30 points). Reading braille directly, the 235B model reaches 75 to 79% on clean Grade 1 GSM8K but 48 to 63% on Grade 2 and 18 to 39% under 10% flips. On real photos, however, the 235B corrector beats our small-prior decoder (G1 47.9 vs 37.1 words per hundred); a matched run with the 235B model as our decoder's prior is pending. Details: NOTES.md (2026-12-05), `docs/reports/frontier.md`.
+
+## Phase C: encoder and LoRA ablations (2026-12-05)
+
+The rule-unit input table (T3 E2) is the right front end: a one-vector-per-word cell encoder (T4) loses 23 to 29 GSM8K points, and dropping distillation costs 1 to 4 points. A stage-2 LoRA on layers 0 to 3 lifts braille accuracy by 1.5 to 3.4 points but print accuracy by 6 to 7, so it mainly changes the model's answering, not its braille reading. Plain LoRA on the stock tokenizer: pending. Details: NOTES.md (2026-12-05).
