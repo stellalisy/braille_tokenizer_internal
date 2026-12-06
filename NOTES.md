@@ -759,10 +759,12 @@ Qwen3-1.7B, thinking off, 8,192 tokens, seed 0 (T3 E2 row: seeds 0 to 2), 3,000 
 | T4 cell encoder | 53.9 / 48.9 | 36.9 / 33.2 | 17.7 / 16.9 | 23.7 / 24.7 | frozen |
 | T3 E2 + stage-2 LoRA (layers 0 to 3) | 79.4 / 79.3 | 58.1 / 59.4 | 24.0 / 24.1 | 33.7 / 36.5 | 88.5 / 74.4 (G1), 89.8 / 74.4 (G2) |
 | T3 E2 without distillation | 76.0 / 76.7 | 51.4 / 53.4 | 24.5 / 23.8 | 30.7 / 31.0 | frozen |
-| Plain LoRA, stock tokenizer, Braille ASCII | pending | | | | |
+| Plain LoRA, stock tokenizer, Braille ASCII (all 28 layers) | 87.3 / 87.3 | 73.8 / 70.4 | 25.9 / 25.4 | 41.2 / 46.6 | 88.6 / 76.2 (G1), 87.8 / 74.9 (G2) |
 
 - **T4 (one vector per word from a cell encoder) loses 23 to 29 points on GSM8K** and 18 to 24 on CSQA against the rule-unit table. One input vector for a word that spans several print tokens is too little for the frozen model.
 - **Distillation helps a little:** without it GSM8K drops 1.1 to 1.2 and CSQA 3.3 to 3.7.
 - **Stage-2 LoRA mostly improves the model, not the braille reading.** Braille accuracy rises 1.5 to 2.2 (GSM8K) and 2.3 to 3.4 (CSQA), but print rises 6.1 to 7.4 and 6.1. The control (job 569522: unchanged base model through the same print command) gives 82.4 / 68.3, so the print gain is real, not a scoring artifact; the LoRA, trained on the model's own QA answers, changes answer style (GSM8K outputs about 6,500 characters, 53 truncated). The braille-to-print gap widens (G1 GSM8K 5.2 to 9.1). It adds nothing under 10% flips on GSM8K. Extra seeds skipped (gain > 1 point in every cell).
 - Plain-LoRA training crashed twice: 8-dot cells in training braille (fixed: plain mode drops dots 7 and 8, commit 8c87f31) and a resume bug restoring the torch RNG state on GPU (fixed, `.cpu()`). Resubmitted from the step-1,500 checkpoint (jobs 571406 to 571411).
-- GPU time so far about 4.7 hours.
+- **The plain LoRA baseline beats every braille input layer on clean braille.** With the same data and 3,000 steps, LoRA on all 28 layers (17.4M parameters) lifts the stock model on Braille ASCII from 1 to 3% (Phase A) to 87.3 on GSM8K in both grades, within 0.5 to 1.2 points of its own print accuracy and 8 to 10 points above T3 E2 with or without stage-2 LoRA. On CommonsenseQA it leads by 11 to 16 points (73.8 / 70.4 vs 58.1 / 59.4). Under 10% flips it ties on GSM8K (25.9 / 25.4 vs 24.0 / 24.1; 374 to 429 items truncated) and leads on CommonsenseQA (41.2 / 46.6 vs 33.7 / 36.5). Like stage-2 LoRA it also raises print (88.6 / 87.8), so the frozen-body property (print untouched) is what the transplant keeps and plain LoRA gives up.
+- This contradicts the outline's expectation that a dedicated braille input layer is needed to read braille. Capacity differs (all 28 layers vs table plus layers 0 to 3), so a plain LoRA on layers 0 to 3 only is running (jobs 571544 to 571549).
+- GPU time so far about 6.2 hours.
