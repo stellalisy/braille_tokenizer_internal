@@ -338,4 +338,4 @@ A 30x larger answerer does not solve noisy braille, and the noisy-channel decode
 
 The rule-unit input table (T3 E2) is the right front end: a one-vector-per-word cell encoder (T4) loses 23 to 29 GSM8K points, and dropping distillation costs 1 to 4 points. A stage-2 LoRA on layers 0 to 3 lifts braille accuracy by 1.5 to 3.4 points but print accuracy by 6 to 7, so it mainly changes the model's answering, not its braille reading. The outline's plain baseline beats every braille input layer on clean braille: LoRA on all layers of the stock model, reading Braille ASCII with the same data, reaches 87.3 on GSM8K in both grades (within 1.2 points of its print accuracy; stock ASCII 1 to 3%), 8 to 10 points above the transplant, and leads CommonsenseQA by 11 to 16. Under 10% flips it ties on GSM8K. A capacity-matched plain LoRA (layers 0 to 3) is pending. Details: NOTES.md (2026-12-05).
 
-- Hypothesis that a dedicated braille input layer is needed for clean braille reading: **not supported** (pending the capacity-matched run).
+- A braille input layer beats plain LoRA on clean braille: **not supported** (pending the capacity-matched run).
