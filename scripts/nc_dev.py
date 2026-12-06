@@ -56,6 +56,7 @@ def main():
     ap.add_argument("--llm", default="Qwen/Qwen3-1.7B")
     ap.add_argument("--llm-revision", default="70d244cc86ccca08cf5af4e1e306ecf908b1ad5e")
     ap.add_argument("--llm-mem", type=float, default=0.35)
+    ap.add_argument("--llm-tp", type=int, default=1, help="tensor-parallel GPUs for the print prior")
     ap.add_argument("--rounds", type=int, default=4)
     ap.add_argument("--out", default=None, help="default <root>/dev")
     a = ap.parse_args()
@@ -71,7 +72,7 @@ def main():
     t0 = time.time()
     pipe = Pipeline(a.root, k=a.k, tau=a.tau)
     g = pipe.grade
-    llm = LLMScorer(a.llm, a.llm_revision, a.llm_mem)
+    llm = LLMScorer(a.llm, a.llm_revision, a.llm_mem, tp=a.llm_tp)
     rows = []
     for line in open("data/phaseB/dev.jsonl", encoding="utf8"):
         r = json.loads(line)

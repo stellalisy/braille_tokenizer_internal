@@ -33,6 +33,8 @@ def main():
     ap.add_argument("--llm", default="Qwen/Qwen3-1.7B")
     ap.add_argument("--llm-revision", default="70d244cc86ccca08cf5af4e1e306ecf908b1ad5e")
     ap.add_argument("--rounds", type=int, default=4)
+    ap.add_argument("--llm-mem", type=float, default=0.35)
+    ap.add_argument("--llm-tp", type=int, default=1, help="tensor-parallel GPUs for the print prior")
     a = ap.parse_args()
     from brltok.channel import Channel
     from brltok.nc_decode import Weights, decode, top_picks
@@ -48,7 +50,7 @@ def main():
     eps = float(key[3:]) if key else 0.1
     pipe = Pipeline(a.root, k=dev["k"], tau=dev["tau"])
     g = pipe.grade
-    llm = LLMScorer(a.llm, a.llm_revision, 0.35)
+    llm = LLMScorer(a.llm, a.llm_revision, a.llm_mem, tp=a.llm_tp)
     prev = {(x["set"], x["id"]): x for x in json.load(open(f"{a.token}/realimg_score.json"))["rows"]}
     rows = [x for x in prev.values() if x["grade_used"] == g and x["obr"].strip()]
     from brltok.cells import normalize

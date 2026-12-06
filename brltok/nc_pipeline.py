@@ -90,10 +90,16 @@ def use_channel(items, key: str):
 class LLMScorer:
     """log P(text | "Text:\\n") under a causal LM in vLLM, summed over the text's tokens."""
 
-    def __init__(self, model: str, revision=None, mem: float = 0.35, seed: int = 0):
+    def __init__(self, model: str, revision=None, mem: float = 0.35, seed: int = 0, tp: int = 1):
+        """tp > 1 shards the model over tp GPUs (vLLM tensor parallel); workers are spawned, since the
+        reader has already initialised CUDA in this process."""
+        import os
+        if tp > 1:
+            os.environ.setdefault("VLLM_WORKER_MULTIPROC_METHOD", "spawn")
         from vllm import LLM, SamplingParams
+        kw = {"tensor_parallel_size": tp} if tp > 1 else {}
         self.llm = LLM(model=model, revision=revision, dtype="bfloat16", seed=seed, max_model_len=4096,
-                       gpu_memory_utilization=mem)
+                       gpu_memory_utilization=mem, **kw)
         self.tok = self.llm.get_tokenizer()
         self.sp = SamplingParams(max_tokens=1, prompt_logprobs=0, temperature=0.0)
         self.prefix = self.tok("Text:\n", add_special_tokens=True)["input_ids"]
