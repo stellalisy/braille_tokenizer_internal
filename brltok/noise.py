@@ -155,3 +155,16 @@ def braille_noise(braille: str, rate: float, rng: random.Random, profile: str = 
                     out.append(ch)
         out_words.append("".join(out))
     return " ".join(out_words)
+
+
+def mixed_noiser(p_max: float, rng: random.Random, profiles=("flip", "writing", "ocr")):
+    """One noise draw for a whole training example: a profile from `profiles` and a rate from
+    U[0, p_max]. Returns f(braille) -> noisy braille, to apply to every braille string of the example
+    ("flip" is flip_dots, the others braille_noise). p_max <= 0 gives the identity."""
+    if p_max <= 0:
+        return lambda b: b
+    prof = rng.choice(list(profiles))
+    rate = rng.uniform(0, p_max)
+    if prof == "flip":
+        return lambda b: flip_dots(b, rate, rng)
+    return lambda b: braille_noise(b, rate, rng, prof)

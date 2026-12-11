@@ -50,7 +50,10 @@ def main():
     ap.add_argument("--revision", default="70d244cc86ccca08cf5af4e1e306ecf908b1ad5e")
     ap.add_argument("--max-tokens", type=int, default=512)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--brf-lower", action="store_true", help="stock ascii: write @[\\]^ as `{|}~ (Phase A test form)")
     a = ap.parse_args()
+    if os.path.isdir(a.model):   # a merged local model (e.g. a plain LoRA baseline) has no hub revision
+        a.revision = None
     import torch
     from transformers import AutoModelForCausalLM
     from vllm import LLM, SamplingParams
@@ -96,6 +99,8 @@ def main():
         b = r["braille_question"]
         if a.mode == "stock":
             content = to_ascii(b) if a.format == "ascii" else b
+            if a.format == "ascii" and a.brf_lower:
+                content = content.translate(str.maketrans("@[\\]^", "`{|}~"))
             p = chat(user_turn(g, a.format, content))
             return text_embeds(p), p
         assert g == run_grade, (cond, run_grade)

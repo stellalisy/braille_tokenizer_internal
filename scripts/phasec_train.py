@@ -37,15 +37,24 @@ sys.path.insert(0, "scripts")
 
 from brltok.bridge import freeze  # noqa: E402
 from brltok.cells import normalize, to_ascii  # noqa: E402
+from brltok.noise import mixed_noiser  # noqa: E402
 from brltok.phasec_t4 import WordCellEncoder, base_hash, build_t4, span_words, word_targets  # noqa: E402
 from brltok.splice import Braille, build, qa_segments  # noqa: E402
 from phaseB_train import PREFIX, SUFFIX, Table, load_tok, qa_example  # noqa: E402
 
-def ascii6(braille: str) -> str:
+_BRF_LOWER = str.maketrans("@[\\]^", "`{|}~")   # as scripts/phaseA_build_inputs.py (the test ASCII format)
+
+
+def ascii6(braille: str, brf_lower: bool = False, noiser=None) -> str:
     """Braille ASCII of a span; dots 7 and 8 (rare in the training braille, absent from the test inputs)
-    are dropped because Braille ASCII has no characters for them."""
-    return to_ascii("".join(chr(0x2800 + ((ord(c) - 0x2800) & 63)) if 0x2800 <= ord(c) <= 0x28FF else c
-                            for c in normalize(braille)))
+    are dropped because Braille ASCII has no characters for them. noiser: f(braille) -> noisy braille,
+    applied to the normalized Unicode braille first. brf_lower: the five characters the test inputs
+    write in their lower-case BRF form."""
+    b = normalize(braille)
+    if noiser is not None:
+        b = noiser(b)
+    s = to_ascii("".join(chr(0x2800 + ((ord(c) - 0x2800) & 63)) if 0x2800 <= ord(c) <= 0x28FF else c for c in b))
+    return s.translate(_BRF_LOWER) if brf_lower else s
 
 
 LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
@@ -95,7 +104,13 @@ def main():
     ap.add_argument("--save-every", type=int, default=250)
     ap.add_argument("--n-dev", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--train-noise", type=float, default=0.0,
+                    help="plain: max noise rate for training braille; each example draws a profile from "
+                         "flip / writing / ocr and a rate from U[0, max] (brltok.noise.mixed_noiser). Dev stays clean.")
+    ap.add_argument("--brf-lower", action="store_true",
+                    help="plain: write @[\\]^ as `{|}~, the form of the Phase A ascii test inputs")
     a = ap.parse_args()
+    assert a.train_noise == 0 or a.mode == "plain", "--train-noise is implemented for --mode plain"
     a.device = "cuda" if torch.cuda.is_available() else "cpu"
     if a.mode == "plain":
         a.lam = 0.0
@@ -176,15 +191,17 @@ def main():
             return build_t4(segs, tok, target)
         return build(segs, tok, btok, target)
 
-    def ex_tr(r):
+    def ex_tr(r, nz=None):
         if a.mode == "plain":
-            return Plain(PREFIX + ascii6(r[f"g{g}"]) + SUFFIX, " " + r["text"])
+            f = mixed_noiser(a.train_noise, nz) if nz is not None else None
+            return Plain(PREFIX + ascii6(r[f"g{g}"], a.brf_lower, f) + SUFFIX, " " + r["text"])
         return mk([PREFIX, Braille(r[f"g{g}"], r["text"]), SUFFIX], " " + r["text"])
 
-    def ex_qa(r):
+    def ex_qa(r, nz=None):
         if a.mode == "plain":
-            rec = {"braille_question": ascii6(r[f"g{g}_question"]),
-                   "braille_choices": [ascii6(c) for c in r.get(f"g{g}_choices", [])]}
+            f = mixed_noiser(a.train_noise, nz) if nz is not None else None
+            rec = {"braille_question": ascii6(r[f"g{g}_question"], a.brf_lower, f),
+                   "braille_choices": [ascii6(c, a.brf_lower, f) for c in r.get(f"g{g}_choices", [])]}
             ex = Plain(chat(bb.make_braille_prompt(r["ds"], rec, bb.CONFIGS[f"G{g}-EN"], "ascii")), r["response"] + eos)
         else:
             segs, tgt = qa_example(bb, chat, r, g, eos)
@@ -312,7 +329,8 @@ def main():
     t0 = time.time()
     n_qa = round(a.batch * a.qa_share)
     while step < a.steps:
-        batch = [ex_qa(r) for r in rng.sample(qa_tr, n_qa)] + [ex_tr(r) for r in rng.sample(tr, a.batch - n_qa)]
+        nz = rng if a.train_noise > 0 else None
+        batch = [ex_qa(r, nz) for r in rng.sample(qa_tr, n_qa)] + [ex_tr(r, nz) for r in rng.sample(tr, a.batch - n_qa)]
         res, n_pairs = losses(batch)
         loss = res["lm"] + a.lam * res["dist"]
         opt.zero_grad(set_to_none=True)
