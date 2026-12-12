@@ -865,3 +865,8 @@ On photos the decoder and a large corrector combine: the 235B model correcting o
 - Reading: under flips and writing noise the decoder beats fine-tuning on GSM8K by 5 to 13 points (all significant) with no LLM training; under OCR noise the two tie on GSM8K and the LoRA wins Grade 1 CSQA by 8.4. Clean, the LoRA wins by 3 to 7. The paper paragraph "Fine-tuning on noisy braille" now states significance per cell instead of "five of six".
 - Still one LoRA seed. More seeds would cost about 4 GPU-hours each; not run.
 - Set up an hourly self check-in (session cron) at Stella's request.
+
+## 2026-12-12: abstract and introduction drafted
+
+- Drafted the abstract and introduction around one claim: reading braille is decoding under ambiguity and a frozen LLM is the prior (no LLM training). The braille-token study (method A) is kept as a controlled negative result; limits (clean GSM8K cost, photos, inference time) are a stated contribution bullet. Stella has not confirmed this framing; it is a draft and the earlier itemized plan is in the Overleaf history.
+- The Chinese sentence compares only with released models until the same-data LoRA baseline finishes; asked the helper to add our reader with a Qwen3-8B prior so the 8B LoRA has a size-matched comparison.
