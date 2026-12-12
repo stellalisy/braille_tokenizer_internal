@@ -858,3 +858,10 @@ On photos the decoder and a large corrector combine: the 235B model correcting o
 - Gain over correcting liblouis: G1 +4.0 [0.4, 7.7], +6.3 [3.2, 9.7], +4.3 [0.8, 7.7] (1.7B, 8B, 235B prior) and +5.9 [3.0, 9.0] with both readings; G2 +11.2 [5.9, 16.2], +11.2 [4.8, 17.7], +8.4 [1.0, 17.3], +10.7 [6.1, 15.5]. All intervals exclude zero.
 - The rerun of the corrector on liblouis gives 48.0 / 40.9 (47.9 / 40.4 on 2026-12-05; vLLM run-to-run difference).
 - Decision: the photo result is no longer "a large corrector beats the decoder" but "the two are complementary; the best photo reader is the decoder followed by a large corrector" (54.3 / 52.1, against 21 to 23 for liblouis). The decoder alone still trails the corrector alone in G1.
+
+## 2026-12-12: intervals for decoder against noise-trained plain LoRA
+
+- Added `scripts/bootstrap_lora_vs_decoder.py`; table in RESULTS.md. The detail files carry no item ids, so pairing relies on both runs reading the same input files in the same order (same `data/phaseA` and `data/phaseC_inputs` records).
+- Reading: under flips and writing noise the decoder beats fine-tuning on GSM8K by 5 to 13 points (all significant) with no LLM training; under OCR noise the two tie on GSM8K and the LoRA wins Grade 1 CSQA by 8.4. Clean, the LoRA wins by 3 to 7. The paper paragraph "Fine-tuning on noisy braille" now states significance per cell instead of "five of six".
+- Still one LoRA seed. More seeds would cost about 4 GPU-hours each; not run.
+- Set up an hourly self check-in (session cron) at Stella's request.

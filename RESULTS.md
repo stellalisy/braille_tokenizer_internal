@@ -353,3 +353,21 @@ Repairing word boundaries cannot close the photo gap to the 235B corrector: with
 ## Photos: decoder plus corrector (2026-12-11)
 
 On real photos the decoder and a large LLM corrector are complementary. Qwen3-235B correcting our decoder's reading reaches 52.0 to 54.3% of label words in Grade 1 and 49.3 to 52.1% in Grade 2, against 48.0 and 40.9% when it corrects liblouis's reading (gains +4.0 to +6.3 and +8.4 to +11.2 points, all 95% intervals exclude zero) and 21 to 23% for liblouis alone. Details: NOTES.md (2026-12-11).
+
+## Decoder against noise-trained plain LoRA: paired bootstrap intervals (2026-12-12)
+
+Command: `python scripts/bootstrap_lora_vs_decoder.py` (10,000 resamples, seed 0, items paired; liblouis 3.32.0; data as in the two runs compared). Output `exp/ci/lora_vs_decoder.json`. CPU only.
+Decoder = revision 3 joint decoding, stock Qwen3-1.7B answers. LoRA = noise-trained plain LoRA (seed 0) reading Braille ASCII. Difference is decoder minus LoRA, in points, with 95% interval.
+
+| Grade | Input | CSQA dec / LoRA | CSQA diff | GSM8K dec / LoRA | GSM8K diff |
+|---|---|---|---|---|---|
+| 1 | clean | 68.0 / 75.4 | -7.5 [-10.1, -4.8] | 79.2 / 85.8 | -6.5 [-8.8, -4.2] |
+| 1 | 10% flips | 63.6 / 64.1 | -0.5 [-3.8, 2.8] | 59.5 / 50.5 | +9.0 [6.3, 11.8] |
+| 1 | 10% writing | 62.2 / 63.7 | -1.6 [-4.7, 1.5] | 56.2 / 51.0 | +5.2 [2.5, 7.7] |
+| 1 | 10% OCR | 56.4 / 64.8 | -8.4 [-11.5, -5.2] | 49.1 / 50.1 | -1.0 [-3.7, 1.7] |
+| 2 | clean | 68.1 / 70.8 | -2.7 [-5.5, 0.1] | 79.8 / 84.0 | -4.2 [-6.6, -1.9] |
+| 2 | 10% flips | 62.7 / 58.2 | +4.5 [1.1, 7.9] | 59.7 / 47.0 | +12.7 [9.9, 15.5] |
+| 2 | 10% writing | 62.8 / 58.5 | +4.3 [1.1, 7.5] | 55.0 / 47.7 | +7.4 [4.6, 10.2] |
+| 2 | 10% OCR | 57.3 / 59.3 | -2.0 [-5.3, 1.2] | 50.3 / 48.8 | +1.5 [-1.1, 4.2] |
+
+Of 12 noisy cells the decoder is significantly ahead in 6 (all four GSM8K flips and writing cells, Grade 2 CSQA flips and writing), the LoRA in 1 (Grade 1 CSQA OCR), and 5 are ties. The LoRA is significantly ahead on clean braille in 3 of 4 cells. One LoRA training seed; the intervals cover test items only.
