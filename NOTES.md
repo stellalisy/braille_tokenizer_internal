@@ -879,3 +879,8 @@ On photos the decoder and a large corrector combine: the 235B model correcting o
 - Our reader is capped by its beam (correct sentence among 16 candidates for 73.6% of test sentences; best candidate 2.1% CER), which is why a larger prior adds little. A wider or better beam is the obvious next lever; not run.
 - Choices: Braille ASCII input (beat Unicode on dev at 3k steps, 12.42 vs 16.80); 12,000 steps for both sizes (dev flat at the end, but the cosine schedule ends there; a longer schedule was not tried); the corpus's 10%-tone braille for training, so 100% tones is out of distribution for both systems.
 - Also wrote the paper's Limitations section (Overleaf 747c336).
+
+## 2026-12-12: paper reordered, Discussion written
+
+- Wrote the Discussion (Overleaf cbccbe7) and reordered Method and Results so the noisy-channel decoder and Chinese come first and the braille-token study (tokenizers, transplant, ablations, layers, output head) follows (Overleaf commit after cbccbe7). Nothing was removed; only order and three subsection titles changed. The version before the reorder is Overleaf cbccbe7. Stella has not confirmed the framing or whether to shorten the token study.
+- Chinese wider beam (helper, running): exact-in-beam on test at 10 percent tones is 73.6 (16), 77.1 (32), 80.2 (64); scoring and intervals pending.
