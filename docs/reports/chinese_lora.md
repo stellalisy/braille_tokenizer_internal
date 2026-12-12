@@ -100,3 +100,60 @@ python scripts/zh_lora.py ci --cond 10per=<ours 10per jsonl> --cond notone=<ours
 ```
 
 **GPU time:** 6.8 h. LoRA training 5.2 (1.7B 12k 1.4, 1.7B 3k 0.4, Unicode 3k 0.7, 8B 12k 2.7), our reader with the 8B prior and the 100%-tone sets 1.1, evaluation 0.2, debug runs 0.3. The first 8B-prior job aborted in vLLM teardown after its feature files were complete; the remaining steps ran in a second job.
+
+## Wider beam (2026-12-12)
+
+A wider candidate beam lifts our reader past the 8B LoRA. With 64 candidates and the Qwen3-8B prior the reader reaches 2.38% CER at 10% tones kept against 2.93% for the 8B LoRA, and the paired interval excludes zero. The cost is beam search time, which doubles with each doubling of the beam: 1.55 s per sentence at beam 64 against 0.02 s for the LoRA.
+
+What the beam contains (no prior involved; test CER of the best candidate in the beam):
+
+| Beam | Correct sentence in beam, dev 10% / 0% tones | Correct sentence in beam, test 10% / 0% tones | Best candidate CER, test 10% / 0% tones | Inference per sentence |
+|---|---|---|---|---|
+| 16 | 76.9 / 75.5 | 73.6 / 72.7 | 2.12 / 2.19 | 0.40 s |
+| 32 | 80.2 / 79.1 | 77.1 / 76.3 | 1.80 / 1.80 | 0.78 s |
+| 64 | 83.0 / 82.2 | 80.2 / 79.7 | 1.51 / 1.52 | 1.55 s |
+
+Inference time is the whole candidate job divided by its sentences, as in the cost table above. Beam search is nearly all of it: rescoring the beam-64 candidates of 2,000 sentences with the 8B prior takes under 2 minutes.
+
+Full model (reader, tone channel, braille prior, print prior), weights tuned on dev for each beam and prior:
+
+| Prior | Beam | Dev CER, 10% / 0% tones | Test CER, 10% tones | Test CER, 0% tones | Test BLEU-4, 10% / 0% tones |
+|---|---|---|---|---|---|
+| 1.7B | 16 | 3.57 / 3.66 | 2.87 [2.47, 3.33] | 2.94 [2.55, 3.40] | 94.77 / 94.62 |
+| 1.7B | 32 | 2.79 / 2.89 | 2.62 [2.26, 3.07] | 2.69 [2.33, 3.14] | 95.17 / 95.02 |
+| 1.7B | 64 | 2.69 / 2.77 | 2.50 [2.14, 2.94] | 2.56 [2.20, 3.00] | 95.44 / 95.32 |
+| 8B | 16 | 3.52 / 3.60 | 2.80 [2.41, 3.26] | 2.87 [2.48, 3.33] | 94.88 / 94.74 |
+| 8B | 32 | 2.73 / 2.79 | 2.54 [2.17, 2.98] | 2.60 [2.24, 3.05] | 95.33 / 95.20 |
+| 8B | 64 | 2.61 / 2.64 | 2.38 [2.02, 2.82] | 2.48 [2.12, 2.92] | 95.65 / 95.45 |
+
+Dev picks beam 64 for both priors. Paired CER differences on test (positive means the wider-beam reader is better):
+
+| Prior | Beam | Tones kept | Size-matched LoRA minus ours | Beam 16 minus ours |
+|---|---|---|---|---|
+| 1.7B | 32 | 10% | +1.74 [1.35, 2.06] | +0.25 [0.16, 0.36] |
+| 1.7B | 32 | 0% | +1.69 [1.30, 2.01] | +0.25 [0.17, 0.36] |
+| 1.7B | 64 | 10% | +1.86 [1.47, 2.18] | +0.37 [0.28, 0.49] |
+| 1.7B | 64 | 0% | +1.82 [1.43, 2.14] | +0.38 [0.29, 0.50] |
+| 8B | 32 | 10% | +0.39 [0.01, 0.71], p = 0.04 | +0.26 [0.18, 0.38] |
+| 8B | 32 | 0% | +0.35 [-0.03, 0.66], p = 0.07 | +0.27 [0.18, 0.38] |
+| 8B | 64 | 10% | +0.55 [0.17, 0.86], p = 0.006 | +0.42 [0.32, 0.54] |
+| 8B | 64 | 0% | +0.47 [0.09, 0.79], p = 0.02 | +0.39 [0.29, 0.51] |
+
+- **Beam 64 beats the 8B LoRA at both tone rates** (2.38 vs 2.93 and 2.48 vs 2.95 CER). On dev the order also flips: 2.61 for the reader against 2.97 for the LoRA, where beam 16 had 3.52.
+- **Each doubling of the beam helps, and the gain has not stopped at 64.** The best candidate in the beam still has 1.5% CER, about 0.9 points below what the priors pick.
+- **The wider beam helps more than the larger prior.** At beam 64 the 1.7B prior gives 2.50 CER, below the 8B prior at beam 16 (2.80).
+- **Dev gains are larger than test gains** (3.57 to 2.69 on dev, 2.87 to 2.50 on test, 1.7B prior). We did not look into why.
+- **The LoRA remains about 80 times faster** than the reader at beam 64.
+
+The 100%-tone set was not rerun at the wider beams. During beam search the reader shares the GPU with the vLLM scorer and the logs show allocator out-of-memory warnings that were retried; every output file is complete.
+
+Runs: `exp/zh/beam/k32`, `exp/zh/beam/k64` (candidate features, `eval_Qwen3-{1.7B,8B}.json`, per-sentence test outputs), `exp/zh/beam/ci_k{32,64}_{1.7b,8b}.json`. `scripts/zh_rescore.py` (commit d1befdd) swaps the print prior in a candidate file so the beam runs once per beam size.
+
+```
+python scripts/zh_features.py --split {dev,test} --k {32,64} --out exp/zh/beam/k{32,64}/features
+python scripts/zh_rescore.py --dir exp/zh/beam/k{32,64}/features --split {dev,test} --llm Qwen/Qwen3-8B --llm-revision b968826d9c46dd6066d109eabc6255188de91218
+python scripts/zh_eval.py --dir exp/zh/beam/k{32,64}/features --llm {Qwen3-1.7B,Qwen3-8B}
+python scripts/zh_lora.py ci --cond 10per=<beam k jsonl> --cond notone=<beam k jsonl> --system lora=exp/zh/lora/<run> --system k16=exp/zh/beam/k16_<size> --out exp/zh/beam/ci_k<k>_<size>.json
+```
+
+**GPU time:** 4.1 h (beam 32: dev 0.5, test 0.9; beam 64: dev 0.9, test 1.8). Tuning and intervals ran on CPU.
