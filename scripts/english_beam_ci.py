@@ -1,6 +1,6 @@
 """Wider candidate list for the English noisy-channel decoder: paired 95% bootstrap intervals.
 
-QA (CommonsenseQA, 10% OCR noise, Qwen3-1.7B prior and answerer): k=64 against k=16 and against the
+QA (CommonsenseQA and GSM8K, 10% OCR noise, Qwen3-1.7B prior and answerer): k=64 against k=16 and against the
 noise-trained plain LoRA. Photos: word accuracy at k=32 and k=64 against k=16 (images resampled).
 10,000 resamples, seed 0.
 
@@ -17,8 +17,8 @@ sys.path.insert(0, ".")
 sys.path.insert(0, "scripts/realimg")
 
 
-def correct(path):
-    return np.array([float(json.loads(l)["metrics"]["choice"]) for l in open(path, encoding="utf8")])
+def correct(path, metric="choice"):
+    return np.array([float(json.loads(l)["metrics"][metric]) for l in open(path, encoding="utf8")])
 
 
 def main():
@@ -30,17 +30,19 @@ def main():
     res = {"qa": {}, "photos": {}}
     r3 = lambda t: [round(float(x), 3) for x in t]
     for g in (1, 2):
-        f = f"commonsenseqa_pipe_ncjoint_g{g}_o10_details.jsonl"
-        p64 = f"exp/nc/g{g}/qa_qwen_k64/{f}"
-        if os.path.exists(p64):
-            k64, k16 = correct(p64), correct(f"exp/nc/g{g}/qa_qwen/{f}")
-            lora = correct(f"exp/phaseC/g{g}_plainnz_lora_s0/eval/commonsenseqa_g{g}_ascii_o10_details.jsonl")
+        for ds, metric, sub in (("commonsenseqa", "choice", "qa_qwen_k64"), ("gsm8k", "math_verify", "qa_qwen_k64_gsm")):
+            f = f"{ds}_pipe_ncjoint_g{g}_o10_details.jsonl"
+            p64 = f"exp/nc/g{g}/{sub}/{f}"
+            if not os.path.exists(p64):
+                continue
+            k64, k16 = correct(p64, metric), correct(f"exp/nc/g{g}/qa_qwen/{f}", metric)
+            lora = correct(f"exp/phaseC/g{g}_plainnz_lora_s0/eval/{ds}_g{g}_ascii_o10_details.jsonl", metric)
             one = np.ones(len(k64))
-            res["qa"][f"g{g}_o10_commonsenseqa"] = {
+            res["qa"][f"g{g}_o10_{ds}"] = {
                 "k64": r3(ratio_ci(k64, one)), "k16": r3(ratio_ci(k16, one)), "lora": r3(ratio_ci(lora, one)),
                 "k64_minus_k16": r3(paired_ratio_ci(k64, one, k16, one)),
                 "k64_minus_lora": r3(paired_ratio_ci(k64, one, lora, one))}
-            print(g, res["qa"][f"g{g}_o10_commonsenseqa"], flush=True)
+            print(g, ds, res["qa"][f"g{g}_o10_{ds}"], flush=True)
         base = {(r["set"], r["id"]): r for r in json.load(open(f"exp/nc/g{g}/realimg/e5_Qwen3-1.7B.json"))["rows"]}
         ids = sorted(base, key=str)
         arr = lambda rows, fld: np.array([score(rows[k][fld], rows[k]["gt"])[:2] for k in ids], float)

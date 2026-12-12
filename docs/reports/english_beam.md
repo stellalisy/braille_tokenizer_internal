@@ -59,3 +59,20 @@ Accuracy (%) with 95% interval, 1,221 questions:
 
 - Slurm marks several of these jobs FAILED after the outputs are written (vLLM teardown); every output file is complete.
 - One decoder configuration per k (weights from the dev tune split); no seeds to vary.
+
+## Test QA: GSM8K, 10% OCR noise, k=64 (follow-up)
+
+Commands as for CommonsenseQA, with `--datasets gsm8k`, decode output `exp/nc/g{g}/inputs_qwen_k64_gsm` and answers in `exp/nc/g{g}/qa_qwen_k64_gsm` (jobs 623651 to 623654). Same dev-tuned k=64 weights, prompts, extraction and 1,024-token answers as the k=16 runs. Intervals from `python scripts/english_beam_ci.py`. The decodes took 5.27 and 5.15 GPU-hours and answering 0.05, so 10.5 GPU-hours of an 11-hour budget.
+
+Accuracy (%) with 95% interval, 1,319 questions:
+
+| Grade | k=16 | k=64 | k=64 minus k=16 | Noise-trained LoRA | k=64 minus LoRA |
+|---|---|---|---|---|---|
+| 1 | 49.1 [46.5, 51.9] | 51.6 [49.0, 54.3] | +2.5 [0.7, 4.2] | 50.1 [47.4, 52.8] | +1.5 [-1.1, 4.2] |
+| 2 | 50.3 [47.6, 53.0] | 53.9 [51.2, 56.6] | +3.6 [2.0, 5.2] | 48.8 [46.1, 51.5] | +5.1 [2.5, 7.7] |
+
+- k=64 raises GSM8K accuracy under OCR noise by 2.5 and 3.6 points, significant in both grades.
+- Against the noise-trained LoRA, Grade 2 turns from a tie (+1.5 [-1.1, 4.2] at k=16) into a significant lead of 5.1 points. Grade 1 moves from -1.0 to +1.5 and is still a tie.
+- Decoding the 1,319 questions took about 5.2 hours on one H200 at k=64 (about 14 s per question, including the top and per-word readings the script also writes), against about 1.3 hours at k=16.
+
+Total for this report: 16.9 GPU-hours (6.4 for the first round, 10.5 for GSM8K).
