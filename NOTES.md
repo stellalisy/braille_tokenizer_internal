@@ -840,3 +840,21 @@ Decision: the paper cannot say fine-tuning gives no robustness. It can say: (1) 
 ## Inference cost of the decoder (2026-12-11)
 
 From `exp/nc/g*/inputs_*/decode_meta_*.json` (2,540 questions per condition, one H200, wall time including model load and all three decoding variants: top, per-word, joint): Qwen3-1.7B prior 1.1 to 1.2 s per question clean and 1.9 to 2.3 s at 10% noise; Llama 3.1 8B prior 1.6 to 1.7 s and 2.8 to 3.5 s. Answering takes about 0.015 s per GSM8K question in the same batch setting, and LLM correction of the whole set 68 to 121 s. The decoder is the dominant inference cost, roughly 100 times the answering pass of the small model. Not optimized; the joint variant alone was not timed.
+
+## Photos: the 235B corrector reads better from our decoding than from liblouis (2026-12-11)
+
+On photos the decoder and a large corrector combine: the 235B model correcting our decoder's reading beats the same model correcting liblouis's reading in both grades. `scripts/frontier_fix_decoder_photos.py` (commit b570ff9), same corrector prompt and scoring as `baseline_llmfix.py` v2; `exp/frontier/fix_decoder/result.json`; job 621924, 0.7 GPU-hours. Paired bootstrap over images, 10k resamples, seed 0.
+
+| Reader (word accuracy, 95% CI) | G1 (351 images) | G2 (44 images) |
+|---|---|---|
+| liblouis | 21.2 | 22.7 |
+| Our decoder (1.7B / 8B / 235B prior) | 37.1 / 36.7 / 37.3 | 35.0 / 38.4 / 36.8 |
+| 235B corrects liblouis | 48.0 [42.5, 53.1] | 40.9 [31.8, 49.5] |
+| 235B corrects our decoding, 1.7B prior | 52.0 [46.7, 57.1] | 52.1 [42.1, 61.7] |
+| 235B corrects our decoding, 8B prior | 54.3 [48.9, 59.4] | 52.1 [42.9, 61.1] |
+| 235B corrects our decoding, 235B prior | 52.3 [46.8, 57.4] | 49.3 [39.1, 60.6] |
+| 235B given both readings (liblouis + ours, 1.7B prior) | 53.9 [48.5, 59.0] | 51.6 [42.5, 61.5] |
+
+- Gain over correcting liblouis: G1 +4.0 [0.4, 7.7], +6.3 [3.2, 9.7], +4.3 [0.8, 7.7] (1.7B, 8B, 235B prior) and +5.9 [3.0, 9.0] with both readings; G2 +11.2 [5.9, 16.2], +11.2 [4.8, 17.7], +8.4 [1.0, 17.3], +10.7 [6.1, 15.5]. All intervals exclude zero.
+- The rerun of the corrector on liblouis gives 48.0 / 40.9 (47.9 / 40.4 on 2026-12-05; vLLM run-to-run difference).
+- Decision: the photo result is no longer "a large corrector beats the decoder" but "the two are complementary; the best photo reader is the decoder followed by a large corrector" (54.3 / 52.1, against 21 to 23 for liblouis). The decoder alone still trails the corrector alone in G1.

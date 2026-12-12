@@ -349,3 +349,7 @@ Plain LoRA trained on noisy braille gets most of the decoder's robustness, but t
 ## Photos: boundary diagnosis (2026-12-11)
 
 Repairing word boundaries cannot close the photo gap to the 235B corrector: with oracle boundaries the decoder reads 41.5% of Grade 1 label words against 47.9%. The corrector also reads words outside the decoder's candidate lists (a perfect pick among them gives 45.5%). Details: NOTES.md (2026-12-11), `docs/reports/photo_boundaries.md`.
+
+## Photos: decoder plus corrector (2026-12-11)
+
+On real photos the decoder and a large LLM corrector are complementary. Qwen3-235B correcting our decoder's reading reaches 52.0 to 54.3% of label words in Grade 1 and 49.3 to 52.1% in Grade 2, against 48.0 and 40.9% when it corrects liblouis's reading (gains +4.0 to +6.3 and +8.4 to +11.2 points, all 95% intervals exclude zero) and 21 to 23% for liblouis alone. Details: NOTES.md (2026-12-11).
