@@ -35,6 +35,7 @@ def main():
     ap.add_argument("--rounds", type=int, default=4)
     ap.add_argument("--llm-mem", type=float, default=0.35)
     ap.add_argument("--llm-tp", type=int, default=1, help="tensor-parallel GPUs for the print prior")
+    ap.add_argument("--out", default=None, help="output directory; default <root>/realimg")
     a = ap.parse_args()
     from brltok.channel import Channel
     from brltok.nc_decode import Weights, decode, top_picks
@@ -85,12 +86,13 @@ def main():
     summ = {k: {"word_acc": round(100 * v[0] / max(1, v[1]), 1), "label_words": v[1]} for k, v in sorted(tot.items())}
     for k, v in summ.items():
         print(k, v)
-    os.makedirs(f"{a.root}/realimg", exist_ok=True)
+    out_dir = a.out or f"{a.root}/realimg"
+    os.makedirs(out_dir, exist_ok=True)
     json.dump({"summary": summ, "images": {b: tot.get(f"band{b}/liblouis", [0, 0, 0])[2] for b in (f"{lo}-{hi}" for lo, hi in BANDS)},
                "rows": out_rows, "config": cfg, "eps": eps, "llm": a.llm, "command": "python " + " ".join(sys.argv),
                "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                "slurm_job": os.environ.get("SLURM_JOB_ID")},
-              open(f"{a.root}/realimg/e5_{a.llm.split('/')[-1]}.json", "w"), ensure_ascii=False, indent=1)
+              open(f"{out_dir}/e5_{a.llm.split('/')[-1]}.json", "w"), ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":
