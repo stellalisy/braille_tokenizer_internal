@@ -412,3 +412,36 @@ Test CER (%) with 95% interval; dev CER at 10% / 0% tones.
 | 8B | 64 | 2.61 / 2.64 | 2.38 [2.02, 2.82] | 2.48 [2.12, 2.92] |
 
 Paired differences at beam 64 (positive = our reader better): size-matched LoRA minus ours, 1.7B +1.86 [1.47, 2.18] (10%) and +1.82 [1.43, 2.14] (0%); 8B +0.55 [0.17, 0.86], p = 0.006 (10%) and +0.47 [0.09, 0.79], p = 0.02 (0%). Beam 16 minus beam 64: +0.37 to +0.42, all intervals exclude zero. At beam 32 the 8B pair is +0.39 [0.01, 0.71] (10%) and +0.35 [-0.03, 0.66] (0%).
+
+## English decoder: wider candidate list (2026-12-12)
+
+Full report: `docs/reports/english_beam.md` (commit 578b51d; `scripts/english_beam_ci.py`; `nc_realimg.py --out` c50202f). Revision 3 joint decoding with k = 16, 32, 64 candidates per word, Qwen3-1.7B prior, weights retuned on dev per k; dev selects k=64 in every cell. liblouis 3.32.0. 6.4 GPU-hours (dev 3.6, CSQA decode 2.5, photos 0.2). Only CSQA under OCR noise was rerun on test (full test at k=64 would cost about 34 GPU-hours).
+
+Dev words, 10% noise: correct word among candidates / word accuracy after joint decoding (%).
+
+| Grade | k | Flips | Writing | OCR |
+|---|---|---|---|---|
+| 1 | 16 | 98.4 / 97.6 | 97.4 / 96.3 | 93.0 / 90.7 |
+| 1 | 32 | 99.0 / 98.1 | 98.3 / 96.9 | 94.5 / 92.0 |
+| 1 | 64 | 99.2 / 98.4 | 98.8 / 97.5 | 95.8 / 92.7 |
+| 2 | 16 | 98.0 / 97.1 | 96.8 / 95.4 | 93.3 / 91.1 |
+| 2 | 32 | 98.6 / 97.8 | 97.6 / 96.2 | 94.8 / 92.5 |
+| 2 | 64 | 98.9 / 98.0 | 98.1 / 96.5 | 95.8 / 93.0 |
+
+Decoding time doubles with each doubling of k (Grade 1 dev run: 1,074 s, 2,231 s, 4,439 s).
+
+Test CSQA, 10% OCR noise, Qwen3-1.7B prior and answerer, 1,221 questions, paired 95% intervals.
+
+| Grade | k=16 | k=64 | k=64 minus k=16 | Noise-trained LoRA | k=64 minus LoRA |
+|---|---|---|---|---|---|
+| 1 | 56.4 | 60.5 | +4.1 [2.2, 6.0] | 64.8 | -4.3 [-7.4, -1.2] |
+| 2 | 57.2 | 60.4 | +3.1 [1.4, 4.9] | 59.3 | +1.1 [-2.1, 4.3] |
+
+Photos, word accuracy, 1.7B prior.
+
+| Grade | k=16 | k=32 | k=64 | k=32 minus k=16 | k=64 minus k=16 |
+|---|---|---|---|---|---|
+| 1 (351 images) | 37.1 | 39.2 | 37.7 | +2.1 [0.7, 3.5] | +0.6 [-1.2, 2.3] |
+| 2 (44 images) | 35.0 | 35.1 | 36.3 | +0.2 [-0.8, 1.2] | +1.3 [-0.4, 3.2] |
+
+Dev chose 64, so the photo result is k=64: no significant gain. Photos stay far below the 235B corrector (48.0, 40.9).

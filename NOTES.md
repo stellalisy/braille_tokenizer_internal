@@ -892,3 +892,11 @@ On photos the decoder and a large corrector combine: the 235B model correcting o
 - A wider beam helps more than a larger prior (1.7B prior at beam 64: 2.50; 8B prior at beam 16: 2.80). The best candidate at beam 64 still has 1.5% CER, so the gain has not run out; beam 128 was not run.
 - Cost: 1.55 s per sentence at beam 64, about 80 times the LoRA. Dev gains exceed test gains (3.57 to 2.69 vs 2.87 to 2.50); not investigated.
 - Paper: abstract, introduction, Chinese section, table and Discussion now use the beam-64 numbers and state the time cost. The first lines of `docs/reports/chinese_lora.md` still describe the beam-16 tie; the appended section holds the beam-64 result.
+
+## 2026-12-12: English wider candidate list
+
+- I started this after the Chinese beam result. In English the candidate list is a smaller limit: at k=16 the correct word is already among the candidates for 93% (OCR) to 98% (flips) of dev words. k=64 still adds 0.8 to 2.0 points of dev word accuracy, most under OCR noise.
+- Test, CSQA under OCR noise: k=64 adds +4.1 (G1) and +3.1 (G2), both significant. The noise-trained LoRA still leads in G1 (-4.3 [-7.4, -1.2], was -8.4); G2 stays a tie.
+- Photos: no significant gain at the dev-chosen k=64. k=32 is significantly better in G1 (+2.1) but was not the dev choice, so it is not reported as the result. G1 is non-monotone in k (different channel mix chosen at 64); not investigated.
+- Not run at k=64: GSM8K and the flip and writing conditions. Next: GSM8K under OCR noise at k=64 (about 10 GPU-hours), because that is the one noisy-math condition where the decoder only ties the noise-trained LoRA.
+- Slurm shows several of these jobs as FAILED from the vLLM shutdown abort; outputs are complete.
