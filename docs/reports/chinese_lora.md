@@ -1,0 +1,102 @@
+# Phase E: plain LoRA baseline for Chinese braille (2026-12-12)
+
+A plain LoRA trained on the same data is a strong baseline, and at 8B it ties our reader on tone-dropped braille. With Qwen3-1.7B the LoRA reaches 4.4% CER at 10% tones kept, against 2.9% for our reader with the same model as print prior. With Qwen3-8B the LoRA reaches 2.9%, against 2.8% for our reader with the 8B prior, and the difference is not significant. Both LoRAs are far ahead of the released Vision-Braille models (25.6% and 33.6% CER). Our reader stays ahead when every tone is present. The LoRA is about 20 times faster per sentence.
+
+## Results
+
+Same 2,000 test sentences and scoring as `docs/reports/chinese.md` (CER and character BLEU-4 after `norm_zh`). 95% bootstrap intervals over sentences (`brltok/bootstrap.py`, 10,000 resamples for CER, 1,000 for BLEU). The difference is LoRA minus ours, paired over sentences; positive means our reader is better.
+
+Size-matched pair 1, Qwen3-1.7B:
+
+| Tones kept | System | CER (%) | BLEU-4 | Exact sentences (%) | CER difference, LoRA minus ours |
+|---|---|---|---|---|---|
+| 10% | Ours, 1.7B prior | 2.87 [2.47, 3.33] | 94.77 [94.31, 95.16] | 62.3 | |
+| 10% | LoRA 1.7B | 4.36 [4.00, 4.76] | 92.08 [91.57, 92.53] | 46.9 | +1.49 [1.09, 1.83] |
+| 0% | Ours, 1.7B prior | 2.94 [2.55, 3.40] | 94.62 [94.16, 95.01] | 61.1 | |
+| 0% | LoRA 1.7B | 4.38 [4.02, 4.78] | 92.03 [91.52, 92.48] | 46.7 | +1.44 [1.04, 1.78] |
+| 100% (1,832 sentences) | Ours, 1.7B prior | 1.51 [1.33, 1.71] | 96.85 [96.52, 97.17] | 72.9 | |
+| 100% (1,832 sentences) | LoRA 1.7B | 3.78 [3.53, 4.05] | 92.75 [92.29, 93.22] | 49.9 | +2.27 [2.01, 2.54] |
+
+Size-matched pair 2, Qwen3-8B (the base of Vision-Braille v2):
+
+| Tones kept | System | CER (%) | BLEU-4 | Exact sentences (%) | CER difference, LoRA minus ours |
+|---|---|---|---|---|---|
+| 10% | Ours, 8B prior | 2.80 [2.41, 3.26] | 94.88 [94.40, 95.29] | 63.9 | |
+| 10% | LoRA 8B | 2.93 [2.70, 3.18] | 94.44 [94.03, 94.80] | 58.0 | +0.13 [-0.27, 0.46], p = 0.48 |
+| 0% | Ours, 8B prior | 2.87 [2.48, 3.33] | 94.74 [94.26, 95.14] | 62.8 | |
+| 0% | LoRA 8B | 2.95 [2.72, 3.20] | 94.40 [93.98, 94.77] | 57.5 | +0.08 [-0.31, 0.42], p = 0.63 |
+| 100% (1,832 sentences) | Ours, 8B prior | 1.44 [1.26, 1.64] | 96.99 [96.67, 97.32] | 75.0 | |
+| 100% (1,832 sentences) | LoRA 8B | 2.50 [2.28, 2.77] | 95.19 [94.80, 95.55] | 61.1 | +1.06 [0.81, 1.34] |
+
+- **At 1.7B our reader makes a third fewer character errors than the LoRA** (2.87 vs 4.36 CER at 10% tones) and the paired interval excludes zero in every tone condition.
+- **At 8B the two are tied on tone-dropped braille.** CER differs by 0.13 points at 10% tones and 0.08 at 0%, both intervals include zero. Our reader gets more sentences exactly right (63.9% vs 58.0%).
+- **On dev the 8B LoRA is ahead:** 2.97 CER against 3.52 for our reader with the 8B prior, on the same 1,000 dev sentences. The 1.7B LoRA has 4.90 against 3.57.
+- **The larger prior barely helps our reader** (2.87 to 2.80 CER). Its errors are bounded by the reader's beam: the correct sentence is among the 16 candidates for 73.6% of test sentences, and the best candidate in the beam has 2.1% CER. The LoRA gains a third from the larger model (4.36 to 2.93).
+- **With every tone present our reader is ahead at both sizes** (1.44 vs 2.50 CER at 8B). Neither system was trained on full-tone braille.
+- **Both LoRAs beat the released Vision-Braille models by a wide margin** on the same sentences (mT5 25.6 CER, Qwen3-8B 33.6 CER), so most of the gap reported in `chinese.md` comes from training on this corpus's braille, and a plain fine-tune closes it.
+
+## Cost
+
+| System | Training (one H200) | Trained parameters | Inference per sentence |
+|---|---|---|---|
+| LoRA 1.7B, 12,000 steps | 1.3 GPU-hours | 17.4M | 0.014 s |
+| LoRA 8B, 12,000 steps | 2.7 GPU-hours | 43.6M | 0.019 s |
+| Ours, 1.7B prior | 1.3 GPU-hours (reader 1.2, braille prior 0.1) | 50.5M reader plus the cell LM | 0.40 s |
+| Ours, 8B prior | same models, no retraining | same | 0.40 s |
+
+LoRA inference is greedy decoding in batches of 48 and excludes model loading. Our reader's time is the whole candidate-scoring job divided by its sentences (1,585 s and 1,588 s for 4,000 test sentences; beam of 16, liblouis forward translation, cell LM, LLM scoring) and includes model loading, so it is an upper bound. Weight tuning for our reader takes under a minute on CPU.
+
+## Setup
+
+**Training data.** The same 505,866 training sentences and the same braille our reader was trained on: the corpus's own 10%-tone braille with word spaces (`data/zh/train.jsonl`, field `braille`), unchanged. No tone rate is drawn per example, because the reader was not trained that way either. In our dev and test sentences this braille keeps 9% of the tone cells (4,915 of 57,378 on test). The LoRA sees 384,000 sampled sentences in 12,000 steps of 32 (under one pass); the reader saw 4.8 million (50,000 steps of 96).
+
+**Model.** Plain LoRA as `scripts/phasec_train.py --mode plain`: all layers, all attention and MLP projections, r 16, alpha 32, lr 2e-4, warmup 100 steps then cosine, seed 0. Qwen3-1.7B revision 70d244cc, Qwen3-8B revision b968826d. One user turn ("把下面的中文盲文转写成汉字，只输出汉字。" followed by the braille), thinking off, target the Chinese sentence, greedy decoding.
+
+**Input format.** Braille ASCII, one character per cell. The stock tokenizer spends 0.8 tokens per cell on Braille ASCII and 2.3 on Unicode braille, where each cell splits into byte pieces. Both were trained for 3,000 steps on Qwen3-1.7B and compared on the 1,000 dev sentences:
+
+| Format, 3,000 steps | Dev CER | Test CER at 10% tones |
+|---|---|---|
+| Braille ASCII | 12.42 | 12.07 |
+| Unicode braille | 16.80 | 15.60 |
+
+The pinyin-like transliteration was not run.
+
+**Training length.** Dev CER on the first 200 dev sentences during the 12,000-step runs:
+
+| Step | 1k | 2k | 3k | 4k | 5k | 6k | 7k | 8k | 9k | 10k | 11k | 12k |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| LoRA 1.7B | 18.1 | 11.2 | 8.2 | 10.8 | 8.8 | 8.6 | 7.9 | 7.8 | 7.6 | 7.2 | 7.1 | 7.2 |
+| LoRA 8B | 9.7 | 5.5 | 4.9 | 5.1 | 3.8 | 4.1 | 7.5 | 3.1 | 3.3 | 2.8 | 2.9 | 2.7 |
+
+A separate 3,000-step run of the 1.7B LoRA (the English recipe) stops at 12.4 dev CER, so 3,000 steps is not enough here. Both 12,000-step runs are flat over the last 2,000 steps, where the cosine schedule has brought the learning rate near zero. 12,000 steps was the cap; a longer schedule was not tried.
+
+**Our reader with the 8B prior.** Same reader, cell LM and beams as `chinese.md` (the candidate lists are identical for all 2,000 test sentences); only the print prior changes to Qwen3-8B. Weights tuned on dev as before: s 0.5, tone channel 0.5, braille prior 0.1, LLM 0.5.
+
+**100% tones.** The corpus's Full-Tone release has no word spaces and covers 1,832 of our 2,000 test sentences. `scripts/zh_lora.py fulltone` puts the word spaces of our 10%-tone braille back into it (all 1,832 align), so the input differs from the training braille only in its tones. Our reader uses the weights tuned on the 10%-tone dev set.
+
+## Caveats
+
+- One seed per system, one 2,000-sentence test sample.
+- Dev curves use 200 sentences; the format and run choices use the full 1,000.
+- The timing of our reader includes model loading and the LoRA's does not.
+
+## Runs
+
+`exp/zh/lora/q1.7b_ascii_12k`, `q8b_ascii_12k`, `q1.7b_ascii_3k`, `q1.7b_unicode_3k` (training log, dev and test results, per-sentence outputs); `exp/zh/lora/ci_1.7b.json`, `ci_8b.json` (intervals); `exp/zh/eval_Qwen3-8B.json` and `exp/zh/test_*_Qwen3-8B_*.jsonl` (our reader, 8B prior); `exp/zh/lora/fulltone/` (100%-tone data, features and results). Each result file holds its command, git commit and Slurm job. Code at commit 06173ba; tests in `tests/test_zh_lora.py`.
+
+```
+python scripts/zh_lora.py train --format ascii --out exp/zh/lora/q1.7b_ascii_12k --steps 12000 --eval-every 1000
+python scripts/zh_lora.py train --format ascii --out exp/zh/lora/q1.7b_ascii_3k --steps 3000 --eval-every 500
+python scripts/zh_lora.py train --format unicode --out exp/zh/lora/q1.7b_unicode_3k --steps 3000 --eval-every 500
+python scripts/zh_lora.py train --format ascii --model Qwen/Qwen3-8B --revision b968826d9c46dd6066d109eabc6255188de91218 --max-tokens 5000 --out exp/zh/lora/q8b_ascii_12k --steps 12000 --eval-every 1000
+python scripts/zh_lora.py fulltone
+python scripts/zh_lora.py eval --run exp/zh/lora/<run> --split dev --conds 10per
+python scripts/zh_lora.py eval --run exp/zh/lora/<run> --split test
+python scripts/zh_features.py --split {dev,test} --llm Qwen/Qwen3-8B --llm-revision b968826d9c46dd6066d109eabc6255188de91218
+python scripts/zh_eval.py --llm Qwen3-8B
+python scripts/zh_features.py --split test --conds 10per --data exp/zh/lora/fulltone/data --out exp/zh/lora/fulltone/features [--llm ...]
+python scripts/zh_eval.py --dir exp/zh/lora/fulltone/features --conds 10per [--llm Qwen3-8B]
+python scripts/zh_lora.py ci --cond 10per=<ours 10per jsonl> --cond notone=<ours notone jsonl> --cond fulltone=<ours fulltone jsonl> --system lora=exp/zh/lora/<run> --out exp/zh/lora/ci_<size>.json
+```
+
+**GPU time:** 6.8 h. LoRA training 5.2 (1.7B 12k 1.4, 1.7B 3k 0.4, Unicode 3k 0.7, 8B 12k 2.7), our reader with the 8B prior and the 100%-tone sets 1.1, evaluation 0.2, debug runs 0.3. The first 8B-prior job aborted in vLLM teardown after its feature files were complete; the remaining steps ran in a second job.
