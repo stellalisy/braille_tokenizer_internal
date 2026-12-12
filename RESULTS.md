@@ -371,3 +371,21 @@ Decoder = revision 3 joint decoding, stock Qwen3-1.7B answers. LoRA = noise-trai
 | 2 | 10% OCR | 57.3 / 59.3 | -2.0 [-5.3, 1.2] | 50.3 / 48.8 | +1.5 [-1.1, 4.2] |
 
 Of 12 noisy cells the decoder is significantly ahead in 6 (all four GSM8K flips and writing cells, Grade 2 CSQA flips and writing), the LoRA in 1 (Grade 1 CSQA OCR), and 5 are ties. The LoRA is significantly ahead on clean braille in 3 of 4 cells. One LoRA training seed; the intervals cover test items only.
+
+## Chinese: plain LoRA fine-tuning baseline on the same data (2026-12-12)
+
+Full report: `docs/reports/chinese_lora.md` (commit cb77be9; code 06173ba). Commands: `python scripts/zh_lora.py train|eval ...` (LoRA on the stock tokenizer, Braille ASCII, 12,000 steps, seed 0), `python scripts/zh_eval.py --llm Qwen3-8B` (our reader with the 8B prior, weights tuned on dev). liblouis 3.32.0; Vision-Braille corpora as in `docs/reports/chinese.md`. 6.8 GPU-hours.
+
+Test CER (%) with 95% interval; difference is LoRA minus ours, paired (positive = our reader better). 100% rows use the 1,832 test sentences in the Full-Tone release.
+
+| Size | Tones kept | Ours | LoRA | Difference |
+|---|---|---|---|---|
+| 1.7B | 10% | 2.87 [2.47, 3.33] | 4.36 [4.00, 4.76] | +1.49 [1.09, 1.83] |
+| 1.7B | 0% | 2.94 [2.55, 3.40] | 4.38 [4.02, 4.78] | +1.44 [1.04, 1.78] |
+| 1.7B | 100% | 1.51 [1.33, 1.71] | 3.78 [3.53, 4.05] | +2.27 [2.01, 2.54] |
+| 8B | 10% | 2.80 [2.41, 3.26] | 2.93 [2.70, 3.18] | +0.13 [-0.27, 0.46], p = 0.48 |
+| 8B | 0% | 2.87 [2.48, 3.33] | 2.95 [2.72, 3.20] | +0.08 [-0.31, 0.42], p = 0.63 |
+| 8B | 100% | 1.44 [1.26, 1.64] | 2.50 [2.28, 2.77] | +1.06 [0.81, 1.34] |
+
+BLEU at 10% tones: ours 94.77 vs LoRA 92.08 (1.7B); 94.88 vs 94.44 (8B). Dev CER (same 1,000 sentences): 1.7B ours 3.57 vs LoRA 4.90; 8B ours 3.52 vs LoRA 2.97.
+Cost: LoRA training 1.3 (1.7B) and 2.7 (8B) GPU-hours; our reader and braille prior 1.3. Inference 0.014 and 0.019 s per sentence (LoRA) against about 0.40 s (ours, includes model load, so an upper bound). One seed per system.

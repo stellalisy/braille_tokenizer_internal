@@ -870,3 +870,12 @@ On photos the decoder and a large corrector combine: the 235B model correcting o
 
 - Drafted the abstract and introduction around one claim: reading braille is decoding under ambiguity and a frozen LLM is the prior (no LLM training). The braille-token study (method A) is kept as a controlled negative result; limits (clean GSM8K cost, photos, inference time) are a stated contribution bullet. Stella has not confirmed this framing; it is a draft and the earlier itemized plan is in the Overleaf history.
 - The Chinese sentence compares only with released models until the same-data LoRA baseline finishes; asked the helper to add our reader with a Qwen3-8B prior so the 8B LoRA has a size-matched comparison.
+
+## 2026-12-12: Chinese same-data LoRA baseline
+
+- Stella asked for it ("do both experiments"). Result in RESULTS.md and `docs/reports/chinese_lora.md`.
+- Our reader beats the same-size LoRA at 1.7B (a third fewer errors), ties the 8B LoRA on tone-dropped braille with the 8B prior, and leads at 100% tones at both sizes. On dev the 8B LoRA is ahead (2.97 vs 3.52).
+- The released Vision-Braille models (25.6, 33.6 CER) are weak baselines: a plain fine-tune on the corpus closes most of that gap. The paper no longer leads with 2.9 against 25.6 alone; the abstract, introduction, Chinese section and table now give the LoRA comparison.
+- Our reader is capped by its beam (correct sentence among 16 candidates for 73.6% of test sentences; best candidate 2.1% CER), which is why a larger prior adds little. A wider or better beam is the obvious next lever; not run.
+- Choices: Braille ASCII input (beat Unicode on dev at 3k steps, 12.42 vs 16.80); 12,000 steps for both sizes (dev flat at the end, but the cosine schedule ends there; a longer schedule was not tried); the corpus's 10%-tone braille for training, so 100% tones is out of distribution for both systems.
+- Also wrote the paper's Limitations section (Overleaf 747c336).
