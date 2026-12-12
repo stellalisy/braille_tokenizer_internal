@@ -900,3 +900,10 @@ On photos the decoder and a large corrector combine: the 235B model correcting o
 - Photos: no significant gain at the dev-chosen k=64. k=32 is significantly better in G1 (+2.1) but was not the dev choice, so it is not reported as the result. G1 is non-monotone in k (different channel mix chosen at 64); not investigated.
 - Not run at k=64: GSM8K and the flip and writing conditions. Next: GSM8K under OCR noise at k=64 (about 10 GPU-hours), because that is the one noisy-math condition where the decoder only ties the noise-trained LoRA.
 - Slurm shows several of these jobs as FAILED from the vLLM shutdown abort; outputs are complete.
+
+## 2026-12-12: GSM8K under OCR noise at k=64
+
+- k=64 is significantly better than k=16 in both grades (+2.5, +3.6). Against the noise-trained LoRA, Grade 2 becomes a significant lead (+5.1 [2.5, 7.7]); Grade 1 stays a tie (+1.5 [-1.1, 4.2]).
+- With this, on noisy GSM8K the decoder is significantly ahead of the noise-trained LoRA in 5 of 6 cells (k=16 for flips and writing, k=64 for Grade 2 OCR) and ties in Grade 1 OCR. The flips and writing cells were not rerun at k=64, so the paper mixes k there and says so.
+- Cost is the weak point: about 14 s per question at k=64. Not run: flips and writing at k=64 (about 24 GPU-hours for the rest of the test set).
+- Paper: the fine-tuning paragraph now gives the k=64 OCR results and their time cost.

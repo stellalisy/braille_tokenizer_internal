@@ -445,3 +445,14 @@ Photos, word accuracy, 1.7B prior.
 | 2 (44 images) | 35.0 | 35.1 | 36.3 | +0.2 [-0.8, 1.2] | +1.3 [-0.4, 3.2] |
 
 Dev chose 64, so the photo result is k=64: no significant gain. Photos stay far below the 235B corrector (48.0, 40.9).
+
+## English decoder, wider candidate list: GSM8K under OCR noise (2026-12-12)
+
+Section appended to `docs/reports/english_beam.md` (commit 9c11b45; `scripts/english_beam_ci.py`). Test GSM8K, 10% OCR noise, k=64 with the dev-tuned weights, Qwen3-1.7B prior and answerer, 1,319 questions, same prompts and extraction as the k=16 runs. 10.5 GPU-hours (decodes 5.27 and 5.15, answering 0.05); the English wider-list study totals 16.9.
+
+| Grade | k=16 | k=64 | k=64 minus k=16 | Noise-trained LoRA | k=64 minus LoRA |
+|---|---|---|---|---|---|
+| 1 | 49.1 [46.5, 51.9] | 51.6 [49.0, 54.3] | +2.5 [0.7, 4.2] | 50.1 [47.4, 52.8] | +1.5 [-1.1, 4.2] |
+| 2 | 50.3 [47.6, 53.0] | 53.9 [51.2, 56.6] | +3.6 [2.0, 5.2] | 48.8 [46.1, 51.5] | +5.1 [2.5, 7.7] |
+
+Decoding at k=64 took about 5.2 hours per grade on one H200 against about 1.3 at k=16 (about 14 s per question, including the two extra readings the script writes).
