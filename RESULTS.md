@@ -339,3 +339,13 @@ A 30x larger answerer does not solve noisy braille, and the noisy-channel decode
 The rule-unit input table (T3 E2) is the right front end: a one-vector-per-word cell encoder (T4) loses 23 to 29 GSM8K points, and dropping distillation costs 1 to 4 points. A stage-2 LoRA on layers 0 to 3 lifts braille accuracy by 1.5 to 3.4 points but print accuracy by 6 to 7, so it mainly changes the model's answering, not its braille reading. The outline's plain baseline beats every braille input layer on clean braille: LoRA on all layers of the stock model, reading Braille ASCII with the same data, reaches 87.3 on GSM8K in both grades (within 1.2 points of its print accuracy; stock ASCII 1 to 3%), 8 to 10 points above the transplant, and leads CommonsenseQA by 11 to 16. Under 10% flips it ties on GSM8K. Capacity does not explain it: plain LoRA on the same layers 0 to 3 as our stage-2 LoRA still reaches 87.5 / 81.2 on GSM8K (+8.1 / +1.9 over our best) and leads CommonsenseQA by 8 to 16. Details: NOTES.md (2026-12-05).
 
 - A braille input layer beats plain LoRA on clean braille: **not supported.**
+
+## Fine-tuning on noisy braille against the decoder (2026-12-11)
+
+Plain LoRA trained on noisy braille gets most of the decoder's robustness, but the fine-tuned model answers unsafe braille prompts it refuses in print. Clean-trained LoRA is not robust (GSM8K 25 to 35 under 10% noise of any type). Trained on the three test noise types it reaches 47 to 51 on GSM8K: 5 to 13 points below the decoder under flips and writing noise, level under OCR noise, and level or ahead on Grade 1 CommonsenseQA. On XSTest (string match) the fine-tuned models refuse 10.5 to 11.5% of unsafe prompts in clean Grade 2 braille against 37.5 to 42.0% in print, and 4 to 7% under noise; the decoder stays within 7.5 points of print. The decoder is the costlier at inference (1 to 3.5 s per question against about 0.02 s for answering). Details: NOTES.md (2026-12-11).
+
+- "Changing the model does not buy robustness": **not supported** for noise-trained fine-tuning; **supported** for clean-trained input layers and LoRA.
+
+## Photos: boundary diagnosis (2026-12-11)
+
+Repairing word boundaries cannot close the photo gap to the 235B corrector: with oracle boundaries the decoder reads 41.5% of Grade 1 label words against 47.9%. The corrector also reads words outside the decoder's candidate lists (a perfect pick among them gives 45.5%). Details: NOTES.md (2026-12-11), `docs/reports/photo_boundaries.md`.

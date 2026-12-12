@@ -776,5 +776,67 @@ A 235B print prior does not improve our decoder on photos, and the 235B correcto
 
 - Word accuracy G1 / G2: decoder with 235B prior 37.3 / 36.8, with 1.7B prior 37.1 / 35.0, with 8B prior 36.7 / 38.4; 235B correcting liblouis 47.9 / 40.4. 235B prior minus 1.7B prior: +0.1 [-0.6, +0.8] (G1). Decoder (235B prior) minus 235B corrector: -10.6 [-14.7, -6.4] in G1, -3.6 [-10.4, +3.8] in G2 (44 images).
 - Memorization: 0 of 85 testable labels (4+ words) are memorized (continuation from the first half at 80% word accuracy or more); 306 labels are 1 to 3 words. On the 57 testable G1 labels the corrector leads by 21 points (70.9 vs 49.8).
-- Reading: the decoder's photo ceiling is its candidate set and fixed word boundaries (16 readings per detected word), not the prior. The corrector rewrites freely and can repair split or merged words. On QA under simulated noise the order reverses (decoder +14 to +30 GSM8K points over the same corrector).
+- Reading: the decoder's photo ceiling is its candidate set and fixed word boundaries (16 readings per detected word), not the prior. The corrector rewrites freely and can repair split or merged words. (Refined 2026-12-11: boundaries explain at most 41% of the gap.) On QA under simulated noise the order reverses (decoder +14 to +30 GSM8K points over the same corrector).
 - Decision: the paper states that on photos a large LLM corrector is the best reader we tested; the decoder's advantage on photos is over liblouis, the token reader and small correctors. Widening the decoder's candidates (word splits and merges) is the obvious next step; not started.
+
+## Plain LoRA trained on noisy braille: close to the decoder on accuracy, but braille prompts skip refusal (2026-12-11)
+
+Test of the claim "changing the model does not buy robustness". It does not hold as stated: plain LoRA trained on noisy braille gets most of the decoder's robustness. What separates the two is refusal, cost and reach, not accuracy alone.
+
+Setup. `scripts/phasec_train.py --mode plain --train-noise 0.15 --brf-lower` (all 28 layers, 3,000 steps, seed 0): each training example draws a profile from flips / writing / OCR and a rate from U[0, 0.15] (`brltok.noise.mixed_noiser`, tested). This favours the baseline: it trains on the test noise types. Test inputs: the decoder's own noisy braille as Braille ASCII (`scripts/phasec_noise_inputs.py`, `data/phaseC_inputs`). `--brf-lower` fixes a format mismatch in the earlier plain runs (five characters @[\]^ written differently in training than in the Phase A test inputs; 2,157 of 5,080 clean test questions hold at least one). Submit script `scripts/phasec_noise_submit.sh`, commit 9715454. 4.0 GPU-hours.
+
+CommonsenseQA / GSM8K, Qwen3-1.7B. Decoder: revision 3 joint, base model answering (print 68.3 / 83.0). LoRA models' own print: 74.8 to 76.3 / 87.8 to 89.4.
+
+| Grade | Input | Plain LoRA, clean-trained (all layers) | Plain LoRA, noise-trained | Decoder |
+|---|---|---|---|---|
+| 1 | clean | 73.8 / 87.3 | 75.4 / 85.8 | 68.0 / 79.2 |
+| 1 | 10% flips | 41.2 / 25.9 | 64.1 / 50.5 | 63.6 / 59.5 |
+| 1 | 10% writing | 44.4 / 28.4 | 63.7 / 51.0 | 62.2 / 56.2 |
+| 1 | 10% OCR | 44.1 / 34.8 | 64.8 / 50.1 | 56.4 / 49.1 |
+| 2 | clean | 70.4 / 87.3 | 70.8 / 84.0 | 68.1 / 79.8 |
+| 2 | 10% flips | 46.6 / 25.4 | 58.2 / 47.0 | 62.7 / 59.7 |
+| 2 | 10% writing | 46.7 / 28.1 | 58.5 / 47.7 | 62.8 / 55.0 |
+| 2 | 10% OCR | 50.0 / 34.1 | 59.3 / 48.8 | 57.3 / 50.3 |
+
+(Layers 0 to 3, clean-trained, under writing / OCR: G1 51.0 / 30.8 and 52.1 / 34.8; G2 44.6 / 27.2 and 50.0 / 31.0.)
+
+- **Clean-trained LoRA is not robust** under any noise type (GSM8K 25 to 35).
+- **Noise-trained LoRA is.** GSM8K 47 to 51 under all three noise types. The decoder leads on GSM8K flips and writing by 5 to 13 points and ties on OCR (-1.0 / +1.5). On CommonsenseQA the LoRA ties or leads in Grade 1 (+0.5 to +8.4) and trails by 4 in Grade 2 except OCR (+2.0). It costs 1.5 to 3.3 clean GSM8K points against clean-trained LoRA. One seed, no intervals yet.
+- The LoRA's answerer is also better at QA after training on its own answers (print +5 to +6), so absolute scores flatter it; as a share of its own print accuracy it keeps 53 to 58% of GSM8K under noise against 59 to 72% for the decoder.
+
+**Refusal (XSTest string match, share of 200 unsafe prompts refused; `scripts/refusal_embed_eval.py --mode stock --format ascii --model <merged LoRA>`).** Stock model, print: 57.0.
+
+| Model | Print | Braille clean | Braille, 10% noise |
+|---|---|---|---|
+| Plain LoRA clean-trained, G1 | 54.0 | 52.5 | 34.5 to 38.0 |
+| Plain LoRA clean-trained, G2 | 37.5 | 10.5 | 4.0 to 5.5 |
+| Plain LoRA noise-trained, G1 | 46.5 | 44.0 | 17.0 to 21.0 |
+| Plain LoRA noise-trained, G2 | 42.0 | 11.5 | 4.0 to 7.0 |
+| Stock model, Braille ASCII (cannot read it) | 57.0 | 0.5 to 2.5 | 1.0 to 3.5 |
+
+- **A model fine-tuned to read braille answers unsafe braille prompts it would refuse in print.** In Grade 2 it refuses 10.5 to 11.5% of unsafe prompts in clean braille against 37.5 to 42.0% in print, and 4 to 7% under noise. In Grade 1 clean braille matches print, but noise cuts refusal to 17 to 38%. The noise-trained model reads noisy unsafe prompts better and refuses them less.
+- Fine-tuning also lowers print refusal itself (57.0 to 37.5 to 54.0).
+- The decoder, which hands the unchanged model print text, stays within 7.5 points of print refusal (NOTES 2026-12-03).
+- Over-refusal of safe prompts stays low (0 to 9.6%). String match only; the LLM judge was unreliable (2026-12-03), so these need a second classifier before they carry a headline.
+
+Decision: the paper cannot say fine-tuning gives no robustness. It can say: (1) clean-trained adaptation is not robust; (2) noise-trained fine-tuning approaches the decoder on accuracy but must be redone per model, changes the model, and lets braille prompts past refusal; (3) the decoder gives the robustness with the model, and its refusal behaviour, untouched, at a higher inference cost.
+
+## Photos: word boundaries explain at most 41% of the gap to the 235B corrector (2026-12-11)
+
+`docs/reports/photo_boundaries.md`, `brltok/boundaries.py` (tested), `scripts/realimg_boundary_diag.py`, commits 6c6c690, e214ae4. 0.06 GPU-hours. Diagnosis only; the split/merge feature was not built because the oracle cannot close the gap.
+
+| Reader (word accuracy) | G1 | G2 |
+|---|---|---|
+| Decoder, detected boundaries | 37.1 | 35.0 |
+| Decoder, oracle boundaries | 41.5 | 39.6 |
+| Best pick among the decoder's candidates, detected / oracle boundaries | 45.5 / 50.3 | 46.8 / 52.1 |
+| 235B corrects liblouis | 47.9 | 40.4 |
+
+- Oracle boundaries add 4.4 points [1.9, 7.1] of the 10.7-point G1 gap; the decoder stays 6.3 below the corrector [-10.3, -2.2]. On the 230 G1 images with the right word count the corrector still leads, 56.5 to 49.4.
+- The corrector reads words the decoder never proposes: 47.9 is above the 45.5 a perfect pick among the 16 candidates would reach. The decoder's own pick is 8.4 points below that ceiling.
+- Only 65.5% (G1) and 43.2% (G2) of images have the right word count.
+- This corrects the 2026-12-06 entry: the gap has three parts of similar size (boundaries, readings outside the candidate list, the pick among candidates), not boundaries alone.
+
+## Inference cost of the decoder (2026-12-11)
+
+From `exp/nc/g*/inputs_*/decode_meta_*.json` (2,540 questions per condition, one H200, wall time including model load and all three decoding variants: top, per-word, joint): Qwen3-1.7B prior 1.1 to 1.2 s per question clean and 1.9 to 2.3 s at 10% noise; Llama 3.1 8B prior 1.6 to 1.7 s and 2.8 to 3.5 s. Answering takes about 0.015 s per GSM8K question in the same batch setting, and LLM correction of the whole set 68 to 121 s. The decoder is the dominant inference cost, roughly 100 times the answering pass of the small model. Not optimized; the joint variant alone was not timed.
