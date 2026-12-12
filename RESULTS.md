@@ -389,3 +389,26 @@ Test CER (%) with 95% interval; difference is LoRA minus ours, paired (positive 
 
 BLEU at 10% tones: ours 94.77 vs LoRA 92.08 (1.7B); 94.88 vs 94.44 (8B). Dev CER (same 1,000 sentences): 1.7B ours 3.57 vs LoRA 4.90; 8B ours 3.52 vs LoRA 2.97.
 Cost: LoRA training 1.3 (1.7B) and 2.7 (8B) GPU-hours; our reader and braille prior 1.3. Inference 0.014 and 0.019 s per sentence (LoRA) against about 0.40 s (ours, includes model load, so an upper bound). One seed per system.
+
+## Chinese: wider candidate beam (2026-12-12)
+
+Full section in `docs/reports/chinese_lora.md` (commit 3ae582c; `scripts/zh_rescore.py` d1befdd). Beam 32 and 64 run once each, scored with the Qwen3-1.7B and Qwen3-8B priors, weights tuned on dev per beam and prior; dev selects beam 64 for both priors. 4.1 GPU-hours. The 100%-tone set was not rerun.
+
+| Beam | Correct sentence in beam, dev (10% / 0%) | test (10% / 0%) | Best-candidate CER, test | Inference per sentence |
+|---|---|---|---|---|
+| 16 | 76.9 / 75.5 | 73.6 / 72.7 | 2.12 / 2.19 | 0.40 s |
+| 32 | 80.2 / 79.1 | 77.1 / 76.3 | 1.80 / 1.80 | 0.78 s |
+| 64 | 83.0 / 82.2 | 80.2 / 79.7 | 1.51 / 1.52 | 1.55 s |
+
+Test CER (%) with 95% interval; dev CER at 10% / 0% tones.
+
+| Prior | Beam | Dev CER | Test, 10% tones | Test, 0% tones |
+|---|---|---|---|---|
+| 1.7B | 16 | 3.57 / 3.66 | 2.87 [2.47, 3.33] | 2.94 [2.55, 3.40] |
+| 1.7B | 32 | 2.79 / 2.89 | 2.62 [2.26, 3.07] | 2.69 [2.33, 3.14] |
+| 1.7B | 64 | 2.69 / 2.77 | 2.50 [2.14, 2.94] | 2.56 [2.20, 3.00] |
+| 8B | 16 | 3.52 / 3.60 | 2.80 [2.41, 3.26] | 2.87 [2.48, 3.33] |
+| 8B | 32 | 2.73 / 2.79 | 2.54 [2.17, 2.98] | 2.60 [2.24, 3.05] |
+| 8B | 64 | 2.61 / 2.64 | 2.38 [2.02, 2.82] | 2.48 [2.12, 2.92] |
+
+Paired differences at beam 64 (positive = our reader better): size-matched LoRA minus ours, 1.7B +1.86 [1.47, 2.18] (10%) and +1.82 [1.43, 2.14] (0%); 8B +0.55 [0.17, 0.86], p = 0.006 (10%) and +0.47 [0.09, 0.79], p = 0.02 (0%). Beam 16 minus beam 64: +0.37 to +0.42, all intervals exclude zero. At beam 32 the 8B pair is +0.39 [0.01, 0.71] (10%) and +0.35 [-0.03, 0.66] (0%).

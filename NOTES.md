@@ -884,3 +884,11 @@ On photos the decoder and a large corrector combine: the 235B model correcting o
 
 - Wrote the Discussion (Overleaf cbccbe7) and reordered Method and Results so the noisy-channel decoder and Chinese come first and the braille-token study (tokenizers, transplant, ablations, layers, output head) follows (Overleaf commit after cbccbe7). Nothing was removed; only order and three subsection titles changed. The version before the reorder is Overleaf cbccbe7. Stella has not confirmed the framing or whether to shorten the token study.
 - Chinese wider beam (helper, running): exact-in-beam on test at 10 percent tones is 73.6 (16), 77.1 (32), 80.2 (64); scoring and intervals pending.
+
+## 2026-12-12: Chinese wider beam
+
+- I started this because the same-data LoRA report showed the reader capped by its 16-candidate beam. Result in RESULTS.md.
+- At beam 64 (selected on dev) the reader beats the size-matched LoRA at both sizes on tone-dropped braille; at 8B the margin is small (0.47 to 0.55 CER points) but the intervals exclude zero, and dev agrees (2.61 vs 2.97). One seed per system.
+- A wider beam helps more than a larger prior (1.7B prior at beam 64: 2.50; 8B prior at beam 16: 2.80). The best candidate at beam 64 still has 1.5% CER, so the gain has not run out; beam 128 was not run.
+- Cost: 1.55 s per sentence at beam 64, about 80 times the LoRA. Dev gains exceed test gains (3.57 to 2.69 vs 2.87 to 2.50); not investigated.
+- Paper: abstract, introduction, Chinese section, table and Discussion now use the beam-64 numbers and state the time cost. The first lines of `docs/reports/chinese_lora.md` still describe the beam-16 tie; the appended section holds the beam-64 result.
