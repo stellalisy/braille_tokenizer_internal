@@ -542,3 +542,20 @@ Seed-averaged reader against seed-averaged LoRA (paired bootstrap, 10,000 resamp
 | 8B | 0% | 2.55 | 2.92 | +0.38 [-0.03, 0.72], p=0.07 | +0.44 [0.04, 0.77] |
 
 **The 8B lead at beam 64 is not significant once the reader is seed-averaged.** Seed 0 was the best reader seed at 8B. Every reader seed is still below every 8B LoRA seed (worst 2.70, best LoRA 2.88); exact match 66.8 against 57.8 (8B), 64.8 against 46.9 (1.7B). The beam does not vary across seeds (correct sentence in beam 79.8 to 80.2%); the differences come from ranking. Beam 16 was not rerun, so the beam-16 numbers rest on reader seed 0. This supersedes the claim of a significant 8B lead in the sections above.
+
+## English decoder: three seeds of our reader, GSM8K (2026-12-13)
+
+The character reader, translator, word prior and braille cell LM were retrained with seeds 1 and 2 for both grades, and the decoder settings re-tuned on dev per seed. GSM8K test, 10% noise, k=16, same noisy items and answering command as seed 0. Helper report: `docs/reports/english_reader_seeds.md` (commits `897a808`, `fe0015f`, `b632ef7`); runs in `exp/nc/seeds/s{1,2}/g{1,2}/`, intervals in `exp/nc/seeds/ci_gsm8k.json`. 20.5 GPU-hours. CommonsenseQA and the clean condition were cut for budget and still rest on reader seed 0.
+
+| Grade | Noise | Seed 0 | Seed 1 | Seed 2 | Mean (sd) | Pipeline | Noise-trained LoRA (3 seeds) | Decoder minus LoRA | Seed-0 reader only |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | flips | 59.51 | 59.97 | 57.77 | 59.08 (1.16) | 21.23 | 51.05 | +8.0 [5.7, 10.4] | +8.5 [6.0, 11.0] |
+| 1 | writing | 56.18 | 56.48 | 55.50 | 56.05 (0.50) | 23.50 | 51.15 | +4.9 [2.7, 7.2] | +5.0 [2.6, 7.4] |
+| 1 | OCR | 49.13 | 49.73 | 48.45 | 49.10 (0.64) | 26.61 | 50.82 | -1.7 [-3.9, 0.5] | -1.7 [-4.1, 0.8] |
+| 2 | flips | 59.74 | 60.12 | 58.76 | 59.54 (0.70) | 22.90 | 47.29 | +12.3 [10.0, 14.6] | +12.5 [10.0, 15.0] |
+| 2 | writing | 55.04 | 56.18 | 56.03 | 55.75 (0.62) | 23.50 | 47.34 | +8.4 [6.2, 10.7] | +7.7 [5.3, 10.2] |
+| 2 | OCR | 50.34 | 50.11 | 50.34 | 50.26 (0.13) | 28.96 | 48.52 | +1.7 [-0.3, 3.8] | +1.8 [-0.5, 4.2] |
+
+Every GSM8K claim holds: no interval changes sign or significance. The reader's seed sd (0.1 to 1.2) is in line with the LoRA's (0.3 to 1.0), unlike Chinese.
+
+**Open issue found by the helper and confirmed:** the decoder's answers (`exp/nc/g*/qa_qwen`, also k=64) were generated with `max_tokens` 1024, while the LoRA evaluations and the Phase A pipeline rows used 8192 and the paper caption says 8,192. Temperature is 0.0 in all. 16 of 1,319 answers are truncated in G1 OCR, so the mismatch works against the decoder by at most about a point. Re-answering every decoder output at 8192 is running; the numbers above will be superseded by that.

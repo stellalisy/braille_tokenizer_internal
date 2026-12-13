@@ -939,3 +939,7 @@ The appendix "Full transplant grid" was an empty placeholder planning back-trans
 ## Chinese reader seeds: 8B claim withdrawn (2026-12-13)
 
 With our reader averaged over three seeds the 8B lead at beam 64 is +0.38 with an interval that includes zero (p = 0.07). The earlier significant +0.52 came from reader seed 0, the best of three. Decision: the paper now says the reader beats same-data fine-tuning at 1.7B and is level with it at 8B; abstract, introduction, Chinese section, table, discussion and limitations changed accordingly. Headline Chinese CER is now the three-seed mean (2.6 at 1.7B, 2.5 at 8B). The framing "matches or beats fine-tuning without training the LLM" still holds.
+
+## English reader seeds and a token-limit mismatch (2026-12-13)
+
+GSM8K claims hold with the reader averaged over three seeds. The helper found that decoder answers used max_tokens 1024 while the LoRA and pipeline rows used 8192. Decision: re-answer all decoder outputs at 8192 (cheap, no re-decoding) and replace the paper numbers with those, rather than describe the mismatch in a caption. Paper edits for the English seeds wait for that run so the tables change once.
