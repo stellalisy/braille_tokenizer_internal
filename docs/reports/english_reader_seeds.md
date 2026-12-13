@@ -169,3 +169,80 @@ At 8192 the spell-check and LLM-correction rows move by at most 0.4 points (for 
 None. Every sign and every significance verdict is the same at both limits. The largest shifts are 0.4 points in a decoder cell and 0.4 in a difference (GSM8K Grade 2 writing, +7.7 to +8.1). The paper can either cite the 8192 numbers for the Qwen decoder rows (they differ from the printed ones by 0.0 to 0.4) or keep the printed numbers and state the limit per row; the Llama rows need "1,024 tokens" in the caption unless they are re-answered.
 
 GPU time: 3.8 hours (Qwen 1.3, Llama 2.5 before the time limit). Jobs 626262 to 626265; `scripts/answer_8k.sh`, `scripts/audit_tokens.py`, `scripts/token_limit_compare.py`.
+
+### Second round: Llama rows and the full table at 8192
+
+**Every row of Table tab:nc now exists at 8,192 tokens, and nothing in the table moves by more than 0.5 points.** The Llama rows of round one were finished by resuming the partial directories (`scripts/answer_8k.sh` groups `llama_c`, `llama_d`, `llama_e`, `qwen_c`; jobs 626303 to 626306). All `_8k` directories are now complete: every cell in each `result.json` has a full detail file and there are no stray partial files, so the warning above about `exp/nc/g2/qa_llama_8k` and `exp/baselines/qa_llmfix_llama_8k` no longer applies. `exp/nc/g2/qa_llama_8k` and the two cross-decoder directories hold only the joint-decoding conditions, which are the ones the paper reports.
+
+Paper value -> 8192 value, CommonsenseQA / GSM8K. A star marks a cell whose printed digits differ. Paper values are from Table tab:nc of `acl_latex.tex` at Overleaf commit ac109b9. Machine-readable: `exp/nc/seeds/table_nc_8k.json` (`python scripts/table_nc_8k.py`). The Qwen pipeline and word-reader rows were already at 8192; the two stars there (37.4 -> 37.3 and, in the decoder column, 57.3 -> 57.2) are values ending in 5 that the paper rounded up.
+
+**Qwen3 1.7B** (print 68.3 / 83.0, unchanged)
+
+| Gr. | Input | Pipeline | Word reader | Noisy channel |
+|---|---|---|---|---|
+| 1 | clean | 68.1 / 81.5 -> 68.1 / 81.5 | 67.4 / 79.9 -> 67.4 / 79.9 | 68.0 / 79.2 -> 68.0 / 79.2 |
+| 1 | 10% flips | 36.0 / 21.2 -> 36.0 / 21.2 | 57.7 / 56.0 -> 57.7 / 56.0 | 63.6 / 59.5 -> 63.6 / 59.5 |
+| 1 | 10% writing | 38.7 / 23.5 -> 38.7 / 23.5 | 57.7 / 52.9 -> 57.7 / 52.9 | 62.2 / 56.2 -> 62.2 / 56.3 * |
+| 1 | 10% OCR | 40.2 / 26.6 -> 40.2 / 26.6 | 52.4 / 42.5 -> 52.4 / 42.5 | 56.4 / 49.1 -> 56.4 / 49.4 * |
+| 2 | clean | 68.1 / 80.7 -> 68.1 / 80.7 | 67.3 / 80.4 -> 67.3 / 80.4 | 68.1 / 79.8 -> 68.1 / 80.0 * |
+| 2 | 10% flips | 36.8 / 22.9 -> 36.8 / 22.9 | 56.4 / 53.6 -> 56.4 / 53.6 | 62.7 / 59.7 -> 62.7 / 59.9 * |
+| 2 | 10% writing | 37.4 / 23.5 -> 37.3 / 23.5 * | 56.0 / 50.6 -> 56.0 / 50.6 | 62.8 / 55.0 -> 62.8 / 55.4 * |
+| 2 | 10% OCR | 42.3 / 29.0 -> 42.3 / 29.0 | 52.4 / 43.6 -> 52.4 / 43.6 | 57.3 / 50.3 -> 57.2 / 50.0 * |
+
+**Llama 3.1 8B** (print 70.8 / 84.5, unchanged at 8192)
+
+| Gr. | Input | Pipeline | Noisy channel |
+|---|---|---|---|
+| 1 | clean | 71.0 / 84.1 -> 70.9 / 83.8 * | 70.6 / 79.5 -> 70.7 / 79.4 * |
+| 1 | 10% flips | 40.0 / 24.4 -> 40.0 / 24.2 * | 67.7 / 64.4 -> 68.0 / 64.4 * |
+| 1 | 10% writing | 44.1 / 24.9 -> 44.1 / 24.9 | 67.1 / 62.4 -> 67.2 / 61.9 * |
+| 1 | 10% OCR | 45.1 / 30.6 -> 45.0 / 30.5 * | 64.1 / 56.5 -> 64.0 / 56.6 * |
+| 2 | clean | 70.9 / 83.8 -> 70.9 / 83.7 * | 70.9 / 81.2 -> 70.8 / 81.4 * |
+| 2 | 10% flips | 37.4 / 26.2 -> 37.3 / 25.8 * | 65.9 / 64.7 -> 65.9 / 64.4 * |
+| 2 | 10% writing | 41.9 / 28.4 -> 41.9 / 28.3 * | 66.4 / 60.1 -> 66.4 / 60.3 * |
+| 2 | 10% OCR | 44.1 / 31.5 -> 44.1 / 31.4 * | 60.5 / 56.1 -> 60.6 / 55.9 * |
+
+The Llama CommonsenseQA cells move by up to 0.3 although no CommonsenseQA answer was truncated at 1024; the 8192 runs use a longer context window setting (`--max-model-len 10240`), which changes batching, and greedy decoding in vLLM is not bit-identical across such settings.
+
+**Correction baselines at 8192** (not in the table; the paper cites them in the text). CommonsenseQA / GSM8K:
+
+| Model | Gr. | Input | Spell check | LLM correction | LLM correction, second prompt |
+|---|---|---|---|---|---|
+| Qwen | 1 | clean | 68.3 / 81.5 | 67.1 / 80.4 | 68.4 / 80.4 |
+| Qwen | 1 | flips | 40.6 / 22.5 | 35.6 / 23.9 | 41.3 / 19.9 |
+| Qwen | 1 | writing | 43.9 / 22.5 | 38.9 / 24.0 | 42.8 / 22.7 |
+| Qwen | 1 | OCR | 42.8 / 25.7 | 42.1 / 27.4 | 47.3 / 27.8 |
+| Qwen | 2 | clean | 68.3 / 80.7 | 67.1 / 80.2 | 68.4 / 80.5 |
+| Qwen | 2 | flips | 37.5 / 20.2 | 35.3 / 21.3 | 43.5 / 21.2 |
+| Qwen | 2 | writing | 40.8 / 22.9 | 36.7 / 24.3 | 43.2 / 24.2 |
+| Qwen | 2 | OCR | 41.9 / 25.6 | 39.8 / 28.4 | 46.9 / 27.2 |
+| Llama | 1 | clean | 70.8 / 83.4 | 20.4 / 79.6 | 64.9 / 81.4 |
+| Llama | 1 | flips | 43.6 / 24.8 | 22.0 / 27.2 | 50.9 / 20.1 |
+| Llama | 1 | writing | 47.1 / 25.2 | 25.7 / 30.5 | 53.0 / 22.4 |
+| Llama | 1 | OCR | 47.1 / 29.4 | 23.8 / 34.4 | 53.6 / 28.7 |
+| Llama | 2 | clean | 70.8 / 83.3 | 20.2 / 79.5 | 65.1 / 80.9 |
+| Llama | 2 | flips | 40.6 / 25.4 | 18.9 / 27.7 | 47.7 / 21.9 |
+| Llama | 2 | writing | 45.4 / 26.6 | 20.6 / 31.3 | 50.7 / 24.3 |
+| Llama | 2 | OCR | 46.8 / 31.8 | 23.4 / 34.3 | 52.4 / 30.1 |
+
+**Cross-decoder runs** move by at most 0.4 (CommonsenseQA / GSM8K, 1024 -> 8192): Llama decodes and Qwen answers, Grade 1 flips 63.7 / 62.0 -> 63.7 / 61.6, OCR 60.4 / 52.4 -> 60.4 / 52.2; Qwen decodes and Llama answers, Grade 1 flips 67.6 / 62.2 -> 67.7 / 62.4, Grade 2 clean 70.9 / 81.4 -> 70.9 / 81.8.
+
+### Text claims recomputed at 8192
+
+| Claim in the paper | At 8192 | Which cell gives each end |
+|---|---|---|
+| Recovers 58% to 90% on CommonsenseQA (abstract, introduction) | **58% to 91%** | low: Qwen, Grade 2, OCR (57.6%); high: Llama, Grade 1, flips (90.7%) |
+| Recovers 39% to 67% on GSM8K | **39% to 67%** | low: Qwen, Grade 2, OCR (39.0%); high: Llama, Grade 1, flips (66.6%) |
+| Qwen: 58% to 85% CommonsenseQA, 39% to 62% GSM8K | 58% to 85%, 39% to 62% | Grade 2 OCR to Grade 1 flips, both tasks |
+| Llama: 61% to 90% CommonsenseQA, 46% to 67% GSM8K | **62% to 91%**, 46% to 67% | Grade 2 OCR (61.8%, 46.1%) to Grade 1 flips |
+| Spell check and LLM correction win back at most 17% and 35% of the CommonsenseQA loss | 17.5% (Qwen, Grade 1, writing) and 35.1% (second prompt, Llama, Grade 1, flips) | so "17%" is on the edge of rounding to 18% |
+| ...and none of the GSM8K loss | spell at most 2%, second prompt at most 2%; the first correction prompt with Llama wins back 3% to 9% | the same holds at 1024 (for example 30.6 against 24.9, Grade 1 writing), so "none" is true only for spell check and the second prompt |
+| The decoder leads both by 8 to 40 points in every noisy cell | 8.2 to 39.7 against spell check and the second prompt; up to 47.0 against the first prompt | smallest: second prompt, Llama, Grade 2, OCR, CommonsenseQA (+8.2 [5.3, 11.1]) |
+| Smallest lower bound over the pipeline across 24 noisy cells is +11.8 | +11.8 | Qwen, Grade 2, OCR, CommonsenseQA (+15.0 [11.8, 18.2]) |
+| Smallest lower bound over the word reader across 12 cells is +1.0 | **+1.1** | Qwen, Grade 1, writing, GSM8K (+3.4 [1.1, 5.6]) |
+| Clean GSM8K: 1.0 to 4.6 below the pipeline, significant in three of four | **0.8 to 4.4 below**, significant in three of four | Qwen G1 -2.3 [-3.3, -1.3]; Qwen G2 -0.8 [-1.9, 0.3] n.s.; Llama G1 -4.4 [-5.6, -3.2]; Llama G2 -2.3 [-3.3, -1.3] |
+| Clean CommonsenseQA: every interval contains zero | holds | all four differences within 0.3 |
+
+Only rounding-level edits follow for the paper: 90% -> 91% in the headline CommonsenseQA range, 61% to 90% -> 62% to 91% for Llama, 1.0 to 4.6 -> 0.8 to 4.4 on clean GSM8K, +1.0 -> +1.1 over the word reader, and the starred table cells. No sign or significance changes.
+
+GPU time for the second round: 3.1 hours (Llama 3.0, Qwen 0.1); 6.9 hours for both rounds of re-answering.
