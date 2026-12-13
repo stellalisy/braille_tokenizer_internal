@@ -919,3 +919,7 @@ On photos the decoder and a large corrector combine: the 235B model correcting o
 ## Chinese LoRA seeds (1.7B)
 
 The helper ended its turn before the seed runs finished, so I ran the seed-averaged intervals myself with scripts/zh_seed_ci_submit.sh. 1.7B: three seeds agree to 0.04 CER, lead of our reader unchanged. The 8B job (624690) runs after the 8B evaluations. Paper update waits for 8B so the Chinese section changes once.
+
+## Chinese LoRA seeds (8B) and paper
+
+8B seeds agree to 0.03 CER. Tie at beam 16, lead at beam 64 holds against the seed average. Paper now quotes seed-averaged LoRA CER in the Chinese paragraph and table; BLEU and the 100%-tone comparison stay at seed 0 and are labelled so.

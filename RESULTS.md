@@ -507,3 +507,14 @@ Seeds 1 and 2 use the seed-0 recipe (Braille ASCII, 12,000 steps) with only `--s
 | 0% | 4.38 / 4.45 / 4.40 | 4.41 (0.04) | 2.94 | +1.47 [1.08, 1.79] | 2.56 | +1.85 [1.47, 2.15] |
 
 The seed spread (0.04 CER) is far below the gap, so the 1.7B lead does not depend on the seed. Exact sentence match: ours 62.3 (beam 16) and 64.9 (beam 64) against 46.9 for the LoRA mean. Training cost 2.7 GPU-hours for the two 1.7B seeds. The 8B seeds are training (jobs 624453, 624459); their intervals are queued as job 624690.
+
+## Chinese same-data LoRA, three seeds (Qwen3-8B; completes the section above)
+
+Jobs 624453, 624459 (training), 624690 (intervals); outputs `exp/zh/lora/ci_seeds_k{16,64}_8b.json`. Our reader uses the same 8B model as print prior.
+
+| Tones | LoRA seeds 0 / 1 / 2 | LoRA mean (sd) | Ours, beam 16 | LoRA mean minus ours | Ours, beam 64 | LoRA mean minus ours |
+|---|---|---|---|---|---|---|
+| 10% | 2.93 / 2.88 / 2.90 | 2.90 (0.03) | 2.80 | +0.10 [-0.32, 0.45] | 2.38 | +0.52 [0.12, 0.85], p=0.014 |
+| 0% | 2.95 / 2.90 / 2.91 | 2.92 (0.03) | 2.87 | +0.05 [-0.37, 0.40] | 2.48 | +0.44 [0.04, 0.77], p=0.037 |
+
+The seed-0 reading holds: a tie at beam 16 and a significant lead at beam 64 against the seed average. Against seeds 1 and 2 alone at 0% tones the beam-64 interval just touches zero ([-0.01, 0.79]); the seed average is the comparison we report. Exact match: ours 66.9 (beam 64) against 57.8. All four seed runs took 8.3 GPU-hours (2 x 1.4 for 1.7B, 2 x 2.7 for 8B, plus evaluations). The 100%-tone comparison still uses LoRA seed 0 only.
