@@ -239,7 +239,8 @@ def ci(a):
     A system given as name=dir1,dir2,... is a seed average: each sentence's edit distance is the mean
     over the runs, and the denominator is the reference length (the same for every run), so its CER is
     the mean of the per-run CERs and the paired interval resamples sentences with the averaged errors.
-    Per-run CERs, their mean and sample std are reported too; BLEU is not computed for an average."""
+    Per-run CERs, their mean and sample std are reported too; BLEU is not computed for an average.
+    Our reader can be a seed average as well: --cond cond=file1,file2,... (one output file per seed)."""
     import numpy as np
     from brltok.bootstrap import paired_ratio_ci, ratio_ci, stat_ci
     from brltok.zh import edit_distance, norm_zh
@@ -253,7 +254,7 @@ def ci(a):
     res = {}
     for spec in a.cond:
         cond, ours = spec.split("=", 1)
-        files = {"ours": [ours]}
+        files = {"ours": ours.split(",")}
         files.update({n: [f"{d}/test_{cond}.jsonl" for d in p.split(",")] for n, p in (s.split("=", 1) for s in a.system)})
         recs = {k: [read(p) for p in ps] for k, ps in files.items()}
         ids = sorted(set.intersection(*[set(v) for vs in recs.values() for v in vs]))
@@ -311,7 +312,7 @@ def main():
     f.add_argument("--data", default="data/zh")
     f.add_argument("--out", default="exp/zh/lora/fulltone/data")
     c = sub.add_parser("ci")
-    c.add_argument("--cond", action="append", required=True, help="cond=path of our reader's test jsonl")
+    c.add_argument("--cond", action="append", required=True, help="cond=path of our reader's test jsonl[,path...] (several: seed average)")
     c.add_argument("--system", action="append", required=True, help="name=run directory[,run directory...] (several: seed average)")
     c.add_argument("--no-bleu", action="store_true")
     c.add_argument("--out", required=True)
