@@ -496,3 +496,14 @@ Command: `python scripts/k64_vs_lora_seeds.py` (output `exp/ci/k64_vs_lora_seeds
 | 2 | CSQA | 60.4 | 59.5 | +0.9 [-1.9, 3.7] |
 
 Same reading as against seed 0 alone. The paper now quotes these.
+
+## Chinese same-data LoRA, three seeds (Qwen3-1.7B; 8B pending)
+
+Seeds 1 and 2 use the seed-0 recipe (Braille ASCII, 12,000 steps) with only `--seed` changed. Test CER, 2,000 sentences, paired bootstrap (10,000 resamples, seed 0). Command: `bash scripts/zh_seed_ci_submit.sh` (job 624689); outputs `exp/zh/lora/ci_seeds_k{16,64}_1.7b.json`.
+
+| Tones | LoRA seeds 0 / 1 / 2 | LoRA mean (sd) | Ours, beam 16 | LoRA mean minus ours | Ours, beam 64 | LoRA mean minus ours |
+|---|---|---|---|---|---|---|
+| 10% | 4.36 / 4.39 / 4.31 | 4.35 (0.04) | 2.87 | +1.48 [1.10, 1.80] | 2.50 | +1.85 [1.48, 2.15] |
+| 0% | 4.38 / 4.45 / 4.40 | 4.41 (0.04) | 2.94 | +1.47 [1.08, 1.79] | 2.56 | +1.85 [1.47, 2.15] |
+
+The seed spread (0.04 CER) is far below the gap, so the 1.7B lead does not depend on the seed. Exact sentence match: ours 62.3 (beam 16) and 64.9 (beam 64) against 46.9 for the LoRA mean. Training cost 2.7 GPU-hours for the two 1.7B seeds. The 8B seeds are training (jobs 624453, 624459); their intervals are queued as job 624690.

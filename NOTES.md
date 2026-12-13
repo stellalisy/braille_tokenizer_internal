@@ -915,3 +915,7 @@ On photos the decoder and a large corrector combine: the 235B model correcting o
 - One oddity: the Grade 2 seed-1 adapter scores 81.9 on print GSM8K against 88 to 89 for the other runs. Its braille scores are in line with the other seeds. Not investigated.
 - The k=64 OCR comparison in the paper is still against seed 0 only (the seed means are within 0.7 of seed 0 in those cells).
 - The Chinese LoRA baselines are still one seed.
+
+## Chinese LoRA seeds (1.7B)
+
+The helper ended its turn before the seed runs finished, so I ran the seed-averaged intervals myself with scripts/zh_seed_ci_submit.sh. 1.7B: three seeds agree to 0.04 CER, lead of our reader unchanged. The 8B job (624690) runs after the 8B evaluations. Paper update waits for 8B so the Chinese section changes once.
