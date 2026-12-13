@@ -287,6 +287,6 @@ Unchanged from the "Token limit" section: seed-averaged decoder minus seed-avera
 
 ### Not as planned
 
-- Nothing was cut: the clean condition fit. GPU time for this part: 7.0 hours of the 15-hour budget (CommonsenseQA decoding 3.5, clean decoding 3.4, answering 0.2).
+- Nothing was cut: the clean condition fit. GPU time for this part: 7.0 hours of the 15-hour budget (CommonsenseQA decoding 3.5, clean decoding 3.4, answering 0.1).
 - Ten of sixteen decoding jobs show FAILED in Slurm from the vLLM teardown abort; every answering job found its inputs and completed, and all 20 answer files are full length.
 - The Llama rows and the k=64 runs still rest on reader seed 0.
