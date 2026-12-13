@@ -963,3 +963,17 @@ The nine related-work entries that were written from memory are now checked agai
 ## 2026-12-13: Figure 1 and abstract
 
 Figure 1 was a grey placeholder box that described the braille-token method, which is the paper's negative result, and nothing in the text referred to it. It is now a drawn diagram of the noisy-channel reader, the lead method, and Section 3.1 points to it. The abstract gains one sentence with the English fine-tuning comparison (decoder ahead by 5 to 13 points on noisy GSM8K under two of three noise types, tie under the third), which the introduction already stated. No numbers changed.
+
+## 2026-12-13: paper length and a short version
+
+The main text of `acl_latex.tex` ran to about 14.5 pages against the 8-page limit for ACL long papers. Shortening it is Stella's decision (still open), so the long file is left as it is and a second file, `acl_latex_short.tex`, sits beside it in the Overleaf project. In the short version the main text ends on page 8 (Limitations and references follow; 17 pages with appendices).
+
+What the short version changes, and nothing else:
+- The braille-token method (old Section 3.2) and results (old Sections 5.4 to 5.9) move to a new Appendix A, unchanged. One paragraph in the method and one in the results summarize them, using numbers already in the paper.
+- The paragraph "Fine-tuning on noisy braille" stays in the main text, at the end of the noisy-braille results, because it carries the lead comparison.
+- The table of pipeline input quality moves to the noise appendix.
+- Two float barriers are dropped so text fills the pages.
+
+The short file is generated from the long one by `scripts/paper_mkshort.py` (run in the folder holding `paper.tex`; it writes `short.tex`), so the two cannot drift as long as edits go into the long file and the script is rerun.
+
+Layout fixes made in both versions: the scoring equation in Section 3.1 overflowed the column by 151pt and is now split over three lines; the Chinese table and the ablation table overflowed their column and have shorter row labels; one missing comma in the Chinese results.
