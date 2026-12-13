@@ -234,7 +234,12 @@ def fulltone(a):
 
 def ci(a):
     """95% bootstrap CIs (brltok/bootstrap.py) for CER and BLEU of each system and the paired CER
-    difference system - ours, on the sentences every system has."""
+    difference system - ours, on the sentences every system has.
+
+    A system given as name=dir1,dir2,... is a seed average: each sentence's edit distance is the mean
+    over the runs, and the denominator is the reference length (the same for every run), so its CER is
+    the mean of the per-run CERs and the paired interval resamples sentences with the averaged errors.
+    Per-run CERs, their mean and sample std are reported too; BLEU is not computed for an average."""
     import numpy as np
     from brltok.bootstrap import paired_ratio_ci, ratio_ci, stat_ci
     from brltok.zh import edit_distance, norm_zh
@@ -242,21 +247,30 @@ def ci(a):
     def fmt(t):
         return [round(float(x), 4 if k == 3 else 2) for k, x in enumerate(t)]
 
+    def read(p):
+        return {r["id"]: r for r in map(json.loads, open(p, encoding="utf8"))}
+
     res = {}
     for spec in a.cond:
         cond, ours = spec.split("=", 1)
-        files = {"ours": ours}
-        files.update({n: f"{p}/test_{cond}.jsonl" for n, p in (s.split("=", 1) for s in a.system)})
-        recs = {k: {r["id"]: r for r in map(json.loads, open(p, encoding="utf8"))} for k, p in files.items()}
-        ids = sorted(set.intersection(*[set(v) for v in recs.values()]))
+        files = {"ours": [ours]}
+        files.update({n: [f"{d}/test_{cond}.jsonl" for d in p.split(",")] for n, p in (s.split("=", 1) for s in a.system)})
+        recs = {k: [read(p) for p in ps] for k, ps in files.items()}
+        ids = sorted(set.intersection(*[set(v) for vs in recs.values() for v in vs]))
         E, row = {}, {"n": len(ids), "files": files}
-        N = np.array([len(norm_zh(recs["ours"][i]["gold"])) for i in ids], float)
-        for k, rs in recs.items():
-            E[k] = np.array([edit_distance(norm_zh(rs[i]["hyp"]), norm_zh(rs[i]["gold"])) for i in ids], float)
+        N = np.array([len(norm_zh(recs["ours"][0][i]["gold"])) for i in ids], float)
+        for k, runs in recs.items():
+            Es = [np.array([edit_distance(norm_zh(rs[i]["hyp"]), norm_zh(rs[i]["gold"])) for i in ids], float) for rs in runs]
+            E[k] = np.mean(Es, axis=0)
             row[f"cer_{k}"] = fmt(ratio_ci(E[k], N, a.reps))
-            pairs = [(rs[i]["hyp"], rs[i]["gold"]) for i in ids]
-            row[f"bleu_{k}"] = fmt(stat_ci(pairs, lambda xs: corpus_bleu([h for h, _ in xs], [r for _, r in xs]), reps=1000))
-            row[f"exact_{k}"] = round(100 * float(np.mean(E[k] == 0)), 1)
+            row[f"exact_{k}"] = round(float(np.mean([100 * np.mean(e == 0) for e in Es])), 1)
+            if len(runs) > 1:
+                per = [100 * e.sum() / N.sum() for e in Es]
+                row[f"cer_{k}_per_run"] = [round(x, 2) for x in per]
+                row[f"cer_{k}_mean_std"] = [round(float(np.mean(per)), 2), round(float(np.std(per, ddof=1)), 2)]
+            elif not a.no_bleu:
+                pairs = [(runs[0][i]["hyp"], runs[0][i]["gold"]) for i in ids]
+                row[f"bleu_{k}"] = fmt(stat_ci(pairs, lambda xs: corpus_bleu([h for h, _ in xs], [r for _, r in xs]), reps=1000))
         for k in E:
             if k != "ours":
                 row[f"cer_{k}_minus_ours"] = fmt(paired_ratio_ci(E[k], N, E["ours"], N, a.reps))
@@ -265,7 +279,6 @@ def ci(a):
     json.dump({"results": res, "reps": a.reps, "command": "python " + " ".join(sys.argv),
                "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()},
               open(a.out, "w"), indent=1)
-
 
 
 def main():
@@ -299,7 +312,8 @@ def main():
     f.add_argument("--out", default="exp/zh/lora/fulltone/data")
     c = sub.add_parser("ci")
     c.add_argument("--cond", action="append", required=True, help="cond=path of our reader's test jsonl")
-    c.add_argument("--system", action="append", required=True, help="name=run directory")
+    c.add_argument("--system", action="append", required=True, help="name=run directory[,run directory...] (several: seed average)")
+    c.add_argument("--no-bleu", action="store_true")
     c.add_argument("--out", required=True)
     c.add_argument("--reps", type=int, default=10000)
     a = ap.parse_args()
