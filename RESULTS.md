@@ -610,3 +610,14 @@ Clean braille:
 | CSQA | 2 | 68.06 / 68.14 / 67.90 | 68.03 (0.12) | 68.06 | -0.0 [-0.6, 0.5] | +0.0 [-0.6, 0.6] | -1.4 [-3.9, 1.1] | -2.3 [-5.2, 0.6] |
 
 Every verdict against the fine-tune matches reader seed 0. One number gets worse: the clean Grade 1 GSM8K cost against the pipeline is 3.5 points on the seed average, not 2.3 (seed 0 was the best of three there). Qwen recovery on seed means: CommonsenseQA 57% to 85%, GSM8K 39% to 61%. Still on one reader seed: Llama rows, k=64, photos.
+
+## Chinese, 100% tones: LoRA seeds 1 and 2 (2026-12-13)
+
+`bash scripts/zh_fulltone_seeds_submit.sh` (jobs 626480 to 626485; outputs `exp/zh/lora/ci_seeds_fulltone_{1.7b,8b}.json`). 1,832 test sentences, our reader at beam 16 (reader seed 0). The re-run reproduces the earlier 10per and notone CERs of each seed exactly. About 0.15 GPU-hours.
+
+| Size | LoRA seeds 0 / 1 / 2 | LoRA mean (sd) | Ours | LoRA mean minus ours |
+|---|---|---|---|---|
+| 1.7B | 3.78 / 3.79 / 3.74 | 3.77 (0.03) | 1.51 | +2.26 [2.03, 2.49] |
+| 8B | 2.50 / 2.33 / 2.31 | 2.38 (0.11) | 1.44 | +0.94 [0.70, 1.20] |
+
+The full-tone lead holds at both sizes against the seed average. Our reader here still has one seed.
