@@ -518,3 +518,27 @@ Jobs 624453, 624459 (training), 624690 (intervals); outputs `exp/zh/lora/ci_seed
 | 0% | 2.95 / 2.90 / 2.91 | 2.92 (0.03) | 2.87 | +0.05 [-0.37, 0.40] | 2.48 | +0.44 [0.04, 0.77], p=0.037 |
 
 The seed-0 reading holds: a tie at beam 16 and a significant lead at beam 64 against the seed average. Against seeds 1 and 2 alone at 0% tones the beam-64 interval just touches zero ([-0.01, 0.79]); the seed average is the comparison we report. Exact match: ours 66.9 (beam 64) against 57.8. All four seed runs took 8.3 GPU-hours (2 x 1.4 for 1.7B, 2 x 2.7 for 8B, plus evaluations). The 100%-tone comparison still uses LoRA seed 0 only.
+
+## Chinese: three seeds of our reader (2026-12-13)
+
+The reader and the braille cell LM were retrained with seeds 1 and 2 (same recipe), the 64-candidate beam rerun on dev and test, and the four decoder weights re-tuned on dev per seed and prior. Helper report: `docs/reports/chinese_lora.md`, section "Seeds of our reader" (commits `dc9698d`, `1405622`); runs in `exp/zh/seeds/s{1,2}/`, intervals in `exp/zh/seeds/ci_k64_{1.7b,8b}.json`. 8.1 GPU-hours.
+
+Test CER (%) at beam 64, per reader seed:
+
+| Prior | Tones | Seed 0 | Seed 1 | Seed 2 | Mean (sd) |
+|---|---|---|---|---|---|
+| 1.7B | 10% | 2.50 | 2.69 | 2.53 | 2.57 (0.10) |
+| 1.7B | 0% | 2.56 | 2.71 | 2.59 | 2.62 (0.08) |
+| 8B | 10% | 2.38 | 2.70 | 2.49 | 2.52 (0.16) |
+| 8B | 0% | 2.48 | 2.60 | 2.56 | 2.55 (0.06) |
+
+Seed-averaged reader against seed-averaged LoRA (paired bootstrap, 10,000 resamples, seed 0; positive means ours is better):
+
+| Prior | Tones | Ours | LoRA | LoRA minus ours | Seed-0 reader only |
+|---|---|---|---|---|---|
+| 1.7B | 10% | 2.57 | 4.35 | +1.78 [1.40, 2.09] | +1.85 [1.48, 2.15] |
+| 1.7B | 0% | 2.62 | 4.41 | +1.79 [1.40, 2.10] | +1.85 [1.47, 2.15] |
+| 8B | 10% | 2.52 | 2.90 | +0.38 [-0.04, 0.73], p=0.07 | +0.52 [0.12, 0.85] |
+| 8B | 0% | 2.55 | 2.92 | +0.38 [-0.03, 0.72], p=0.07 | +0.44 [0.04, 0.77] |
+
+**The 8B lead at beam 64 is not significant once the reader is seed-averaged.** Seed 0 was the best reader seed at 8B. Every reader seed is still below every 8B LoRA seed (worst 2.70, best LoRA 2.88); exact match 66.8 against 57.8 (8B), 64.8 against 46.9 (1.7B). The beam does not vary across seeds (correct sentence in beam 79.8 to 80.2%); the differences come from ranking. Beam 16 was not rerun, so the beam-16 numbers rest on reader seed 0. This supersedes the claim of a significant 8B lead in the sections above.

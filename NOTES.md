@@ -935,3 +935,7 @@ Filled both placeholders. Prompt templates copied from BrailleBench make_braille
 ## Paper: transplant-grid appendix removed
 
 The appendix "Full transplant grid" was an empty placeholder planning back-translation exact match and CER per configuration. That was never measured (the frozen-body configurations feed embeddings to the LLM and have no back-translation output), nothing in the paper referenced it, and the grid itself is in the main-text tables. Removed the section. Also started: two more training seeds for our Chinese reader (helper; jobs 625432 to 625442), because the intervals so far cover only the LoRA seeds.
+
+## Chinese reader seeds: 8B claim withdrawn (2026-12-13)
+
+With our reader averaged over three seeds the 8B lead at beam 64 is +0.38 with an interval that includes zero (p = 0.07). The earlier significant +0.52 came from reader seed 0, the best of three. Decision: the paper now says the reader beats same-data fine-tuning at 1.7B and is level with it at 8B; abstract, introduction, Chinese section, table, discussion and limitations changed accordingly. Headline Chinese CER is now the three-seed mean (2.6 at 1.7B, 2.5 at 8B). The framing "matches or beats fine-tuning without training the LLM" still holds.
