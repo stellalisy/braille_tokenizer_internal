@@ -955,3 +955,7 @@ Replaced every changed cell of the main noise table with its 8192 value and upda
 ## English reader seeds complete for Qwen k=16 (2026-12-13)
 
 CommonsenseQA and clean braille now have three reader seeds. All verdicts hold; the clean Grade 1 GSM8K cost is 3.5 on the seed average (2.3 with seed 0). Paper: the main table keeps showing reader seed 0 and the text gives the seed-averaged ranges and intervals next to it; rebuilding the table from seed means was not done because the Llama rows have one seed and mixing would confuse. Limitations updated.
+
+## 2026-12-13: bibliography check
+
+The nine related-work entries that were written from memory are now checked against the ACL Anthology, the ICLR and NeurIPS sites, TACL and Cambridge University Press: kernighan1990, brill2000, yu2017neural, yee2019, durbin1998, hu2022lora, xue2022byt5, minixhofer2022wechsel, minixhofer2024zett. Authors, titles, venues and years all match; no edit to `custom.bib` was needed. One thing to know: the arXiv preprint of yee2019 lists a fourth author (Nathan Ng), and the EMNLP-IJCNLP proceedings version that we cite lists three. All twelve related-work entries are now verified.
