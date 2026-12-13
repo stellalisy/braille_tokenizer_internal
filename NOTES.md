@@ -947,3 +947,7 @@ GSM8K claims hold with the reader averaged over three seeds. The helper found th
 ## Token limit resolved for Qwen rows (2026-12-13)
 
 Re-answering at 8192 moves no decoder cell by more than 0.4 points and changes no verdict. Paper: the fine-tuning paragraph now quotes three-seed, 8192 GSM8K numbers; limitations and prompts appendix updated (greedy decoding stated). Table tab:nc cells still show the 1024 values; they will be replaced once the Llama rows are redone at 8192 (helper running) so the table uses one limit.
+
+## Paper table tab:nc now at one token limit (2026-12-13)
+
+Replaced every changed cell of the main noise table with its 8192 value and updated the derived text (recovery ranges, clean cost, word-reader bound, baseline recovery). The claim that correction wins back none of the GSM8K loss was loose; it now says at most 2%, which covers spell check and the second prompt, the two the sentence names.

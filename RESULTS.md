@@ -578,3 +578,9 @@ GSM8K, 10% noise, k=16, three reader seeds at 8192, minus three-seed noise-train
 | 2 | OCR | 50.07 (0.19) | +1.5 [-0.5, 3.6] |
 
 Seed-0 decoder at 8192 (GSM8K): G1 clean 79.2, flips 59.5, writing 56.3, OCR 49.4; G2 clean 80.0, flips 59.9, writing 55.4, OCR 50.0. k=64 under OCR at 8192 minus LoRA: GSM8K G1 51.6, +0.7 [-1.7, 3.2]; G2 53.8, +5.2 [3.0, 7.5]; CSQA unchanged (-4.4 [-7.2, -1.7], +0.9 [-1.9, 3.7]). Decoder lead over spell check and LLM correction unchanged (21.6 to 39.7 points GSM8K, 9.2 to 27.9 CSQA).
+
+## Main noise table at 8,192 tokens for every row (2026-12-13)
+
+The Llama decoder, pipeline, print, correction and cross-decoder rows were re-answered at 8192 (helper; report section "Token limit", commits `f0c32fb`, `998f898`; all cells with the previously printed values in `exp/nc/seeds/table_nc_8k.json`). 3.1 GPU-hours (6.9 for both re-answering rounds). No cell moves by more than 0.5 points and no verdict changes.
+
+Recovery of the pipeline's loss at 10% noise, 8192: CommonsenseQA 58% to 91% (Qwen 58 to 85, Llama 62 to 91), GSM8K 39% to 67% (Qwen 39 to 62, Llama 46 to 67); low end Qwen Grade 2 OCR, high end Llama Grade 1 flips. Clean GSM8K cost 0.8 to 4.4 points. Smallest lower bound over the word reader +1.1; over the pipeline +11.8. Spell check and the second correction prompt win back at most 17.5% and 35.1% of the CommonsenseQA loss and at most 2% of the GSM8K loss; the first correction prompt with Llama wins back 3% to 9% on GSM8K. Decoder lead over spell check and the second prompt 8.2 to 39.7 points.
