@@ -923,3 +923,7 @@ The helper ended its turn before the seed runs finished, so I ran the seed-avera
 ## Chinese LoRA seeds (8B) and paper
 
 8B seeds agree to 0.03 CER. Tie at beam 16, lead at beam 64 holds against the seed average. Paper now quotes seed-averaged LoRA CER in the Chinese paragraph and table; BLEU and the 100%-tone comparison stay at seed 0 and are labelled so.
+
+## Related work drafted
+
+Three paragraphs: braille and LLMs, noisy-channel decoding (new, since the decoder leads the paper), new vocabularies. Thirteen bib entries added; four were checked against a web search (pinyin input, trans-tokenization, BLT), the rest are from memory and need a check before submission. Dropped from the outline plan for lack of a verified reference: BT5, SambaLingo, SLAM-ASR, logit lens, romanization.
