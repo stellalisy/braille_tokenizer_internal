@@ -951,3 +951,7 @@ Re-answering at 8192 moves no decoder cell by more than 0.4 points and changes n
 ## Paper table tab:nc now at one token limit (2026-12-13)
 
 Replaced every changed cell of the main noise table with its 8192 value and updated the derived text (recovery ranges, clean cost, word-reader bound, baseline recovery). The claim that correction wins back none of the GSM8K loss was loose; it now says at most 2%, which covers spell check and the second prompt, the two the sentence names.
+
+## English reader seeds complete for Qwen k=16 (2026-12-13)
+
+CommonsenseQA and clean braille now have three reader seeds. All verdicts hold; the clean Grade 1 GSM8K cost is 3.5 on the seed average (2.3 with seed 0). Paper: the main table keeps showing reader seed 0 and the text gives the seed-averaged ranges and intervals next to it; rebuilding the table from seed means was not done because the Llama rows have one seed and mixing would confuse. Limitations updated.

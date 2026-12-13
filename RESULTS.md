@@ -584,3 +584,29 @@ Seed-0 decoder at 8192 (GSM8K): G1 clean 79.2, flips 59.5, writing 56.3, OCR 49.
 The Llama decoder, pipeline, print, correction and cross-decoder rows were re-answered at 8192 (helper; report section "Token limit", commits `f0c32fb`, `998f898`; all cells with the previously printed values in `exp/nc/seeds/table_nc_8k.json`). 3.1 GPU-hours (6.9 for both re-answering rounds). No cell moves by more than 0.5 points and no verdict changes.
 
 Recovery of the pipeline's loss at 10% noise, 8192: CommonsenseQA 58% to 91% (Qwen 58 to 85, Llama 62 to 91), GSM8K 39% to 67% (Qwen 39 to 62, Llama 46 to 67); low end Qwen Grade 2 OCR, high end Llama Grade 1 flips. Clean GSM8K cost 0.8 to 4.4 points. Smallest lower bound over the word reader +1.1; over the pipeline +11.8. Spell check and the second correction prompt win back at most 17.5% and 35.1% of the CommonsenseQA loss and at most 2% of the GSM8K loss; the first correction prompt with Llama wins back 3% to 9% on GSM8K. Decoder lead over spell check and the second prompt 8.2 to 39.7 points.
+
+## English decoder: three reader seeds on CommonsenseQA and clean braille (2026-12-13)
+
+Reader seeds 1 and 2 (already trained), k=16, Qwen3-1.7B, all answers at 8192 tokens. Helper report: `docs/reports/english_reader_seeds.md`, section "CommonsenseQA" (commits `2aab227`, `7e524f2`, `f34bbf2`); all cells in `exp/nc/seeds/ci_all_8k.json`. 7.0 GPU-hours.
+
+CommonsenseQA, 10% noise:
+
+| Gr. | Noise | Seeds 0 / 1 / 2 | Mean (sd) | Pipeline | Recovered | Decoder minus 3-seed LoRA | Seed-0 reader only |
+|---|---|---|---|---|---|---|---|
+| 1 | flips | 63.55 / 63.47 / 63.47 | 63.50 (0.05) | 36.04 | 85% | -0.0 [-2.8, 2.8] | +0.0 [-2.9, 2.9] |
+| 1 | writing | 62.16 / 63.64 / 63.55 | 63.12 (0.83) | 38.74 | 82% | -1.4 [-4.0, 1.1] | -2.4 [-5.1, 0.4] |
+| 1 | OCR | 56.43 / 57.58 / 56.76 | 56.92 (0.59) | 40.21 | 60% | -8.0 [-10.7, -5.4] | -8.5 [-11.4, -5.7] |
+| 2 | flips | 62.74 / 63.14 / 63.88 | 63.25 (0.58) | 36.77 | 84% | +5.5 [2.7, 8.2] | +5.0 [2.0, 7.9] |
+| 2 | writing | 62.82 / 62.82 / 61.75 | 62.46 (0.62) | 37.35 | 81% | +4.6 [1.9, 7.4] | +5.0 [2.1, 7.8] |
+| 2 | OCR | 57.25 / 56.35 / 58.07 | 57.22 (0.86) | 42.26 | 57% | -2.3 [-5.0, 0.4] | -2.2 [-5.1, 0.7] |
+
+Clean braille:
+
+| Data | Gr. | Seeds 0 / 1 / 2 | Mean (sd) | Pipeline | Minus pipeline | Seed 0 only | Minus noise-trained LoRA (3 seeds) | Minus clean-trained LoRA (seed 0) |
+|---|---|---|---|---|---|---|---|---|
+| GSM8K | 1 | 79.23 / 77.94 / 76.72 | 77.96 (1.26) | 81.50 | -3.5 [-4.5, -2.5] | -2.3 [-3.3, -1.3] | -8.1 [-10.0, -6.1] | -9.4 [-11.6, -7.2] |
+| GSM8K | 2 | 79.98 / 80.44 / 79.53 | 79.98 (0.46) | 80.74 | -0.8 [-1.7, 0.2] | -0.8 [-1.9, 0.3] | -4.0 [-6.0, -2.0] | -7.3 [-9.4, -5.2] |
+| CSQA | 1 | 67.98 / 67.73 / 67.90 | 67.87 (0.13) | 68.06 | -0.2 [-0.7, 0.3] | -0.1 [-0.6, 0.4] | -7.0 [-9.4, -4.7] | -5.9 [-8.3, -3.5] |
+| CSQA | 2 | 68.06 / 68.14 / 67.90 | 68.03 (0.12) | 68.06 | -0.0 [-0.6, 0.5] | +0.0 [-0.6, 0.6] | -1.4 [-3.9, 1.1] | -2.3 [-5.2, 0.6] |
+
+Every verdict against the fine-tune matches reader seed 0. One number gets worse: the clean Grade 1 GSM8K cost against the pipeline is 3.5 points on the seed average, not 2.3 (seed 0 was the best of three there). Qwen recovery on seed means: CommonsenseQA 57% to 85%, GSM8K 39% to 61%. Still on one reader seed: Llama rows, k=64, photos.
