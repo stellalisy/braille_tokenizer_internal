@@ -959,3 +959,7 @@ CommonsenseQA and clean braille now have three reader seeds. All verdicts hold; 
 ## 2026-12-13: bibliography check
 
 The nine related-work entries that were written from memory are now checked against the ACL Anthology, the ICLR and NeurIPS sites, TACL and Cambridge University Press: kernighan1990, brill2000, yu2017neural, yee2019, durbin1998, hu2022lora, xue2022byt5, minixhofer2022wechsel, minixhofer2024zett. Authors, titles, venues and years all match; no edit to `custom.bib` was needed. One thing to know: the arXiv preprint of yee2019 lists a fourth author (Nathan Ng), and the EMNLP-IJCNLP proceedings version that we cite lists three. All twelve related-work entries are now verified.
+
+## 2026-12-13: Figure 1 and abstract
+
+Figure 1 was a grey placeholder box that described the braille-token method, which is the paper's negative result, and nothing in the text referred to it. It is now a drawn diagram of the noisy-channel reader, the lead method, and Section 3.1 points to it. The abstract gains one sentence with the English fine-tuning comparison (decoder ahead by 5 to 13 points on noisy GSM8K under two of three noise types, tie under the third), which the introduction already stated. No numbers changed.
