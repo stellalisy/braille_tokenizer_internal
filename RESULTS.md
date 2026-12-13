@@ -483,3 +483,16 @@ Decoder = revision 3 joint decoding at k=16, stock Qwen3-1.7B answers. Differenc
 
 LoRA print accuracy per seed: GSM8K G1 88.7 / 88.9 / 89.5, G2 89.4 / 81.9 / 88.2; CSQA G1 74.8 / 74.7 / 75.6, G2 76.3 / 74.7 / 76.6.
 The pattern of the one-seed table holds: of 12 noisy cells the decoder is significantly ahead in 6, the LoRA in 1, 5 are ties.
+
+## Decoder at k=64 against the seed-averaged noise-trained LoRA, OCR noise (2026-12-12)
+
+Command: `python scripts/k64_vs_lora_seeds.py` (output `exp/ci/k64_vs_lora_seeds.json`; paired bootstrap over test items, 10,000 resamples, seed 0; LoRA per-item score averaged over seeds 0 to 2). CPU only.
+
+| Grade | Task | Decoder k=64 | LoRA mean | Difference |
+|---|---|---|---|---|
+| 1 | GSM8K | 51.6 | 50.8 | +0.8 [-1.6, 3.2] |
+| 1 | CSQA | 60.5 | 65.0 | -4.4 [-7.2, -1.7] |
+| 2 | GSM8K | 53.9 | 48.5 | +5.4 [3.1, 7.7] |
+| 2 | CSQA | 60.4 | 59.5 | +0.9 [-1.9, 3.7] |
+
+Same reading as against seed 0 alone. The paper now quotes these.
