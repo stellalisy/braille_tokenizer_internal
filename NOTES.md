@@ -931,3 +931,7 @@ Three paragraphs: braille and LLMs, noisy-channel decoding (new, since the decod
 ## Paper: from-scratch intro and prompts appendix
 
 Filled both placeholders. Prompt templates copied from BrailleBench make_braille_prompt (ext/braillebench/src/evaluate_braille.py); scoring rules from brltok/scoring.py. Sampling temperature is not stated in the appendix because I did not verify it per run. Remaining placeholders: noise appendix intro line, affiliation, email.
+
+## Paper: transplant-grid appendix removed
+
+The appendix "Full transplant grid" was an empty placeholder planning back-translation exact match and CER per configuration. That was never measured (the frozen-body configurations feed embeddings to the LLM and have no back-translation output), nothing in the paper referenced it, and the grid itself is in the main-text tables. Removed the section. Also started: two more training seeds for our Chinese reader (helper; jobs 625432 to 625442), because the intervals so far cover only the LoRA seeds.
