@@ -246,3 +246,47 @@ The Llama CommonsenseQA cells move by up to 0.3 although no CommonsenseQA answer
 Only rounding-level edits follow for the paper: 90% -> 91% in the headline CommonsenseQA range, 61% to 90% -> 62% to 91% for Llama, 1.0 to 4.6 -> 0.8 to 4.4 on clean GSM8K, +1.0 -> +1.1 over the word reader, and the starred table cells. No sign or significance changes.
 
 GPU time for the second round: 3.1 hours (Llama 3.0, Qwen 0.1); 6.9 hours for both rounds of re-answering.
+
+## CommonsenseQA
+
+**Result: the CommonsenseQA claims hold with three reader seeds. One clean-braille number gets worse: on clean Grade 1 GSM8K the seed-averaged decoder is 3.5 points below the pipeline, not 2.3.**
+
+Reader seeds 1 and 2 (the readers and dev-selected settings from above, no retraining and no re-tuning) decoded CommonsenseQA dev (1,221 items) under 10% flips, writing and OCR noise, and the clean condition for both datasets, both grades, k=16, joint decoding, Qwen3-1.7B prior, same noisy items as seed 0. All answers in this section, including seed 0, the pipeline and the LoRA, are at `max_tokens` 8192. Paired bootstrap over items, 10,000 resamples, seed 0; a system's per-item score is its mean over seeds. Jobs 626414 to 626437 (`scripts/nc_reader_seeds_more_submit.sh`); intervals in `exp/nc/seeds/ci_all_8k.json` (`python scripts/nc_reader_seeds_ci2.py`).
+
+### CommonsenseQA under 10% noise
+
+| Gr. | Noise | Seeds 0 / 1 / 2 | Mean (sd) | Pipeline | Recovered, mean (per seed) | LoRA, 3 seeds | Avg decoder minus avg LoRA | Reader seed 0 only |
+|---|---|---|---|---|---|---|---|---|
+| 1 | flips | 63.55 / 63.47 / 63.47 | 63.50 (0.05) | 36.04 | 85% (85, 85, 85) | 63.53 | -0.0 [-2.8, 2.8] n.s. | +0.0 [-2.9, 2.9] n.s. |
+| 1 | writing | 62.16 / 63.64 / 63.55 | 63.12 (0.83) | 38.74 | 82% (79, 84, 84) | 64.54 | -1.4 [-4.0, 1.1] n.s. | -2.4 [-5.1, 0.4] n.s. |
+| 1 | OCR | 56.43 / 57.58 / 56.76 | 56.92 (0.59) | 40.21 | 60% (58, 62, 59) | 64.95 | -8.0 [-10.7, -5.4] | -8.5 [-11.4, -5.7] |
+| 2 | flips | 62.74 / 63.14 / 63.88 | 63.25 (0.58) | 36.77 | 84% (82, 84, 86) | 57.77 | +5.5 [2.7, 8.2] | +5.0 [2.0, 7.9] |
+| 2 | writing | 62.82 / 62.82 / 61.75 | 62.46 (0.62) | 37.35 | 81% (82, 82, 79) | 57.82 | +4.6 [1.9, 7.4] | +5.0 [2.1, 7.8] |
+| 2 | OCR | 57.25 / 56.35 / 58.07 | 57.22 (0.86) | 42.26 | 57% (58, 54, 61) | 59.49 | -2.3 [-5.0, 0.4] n.s. | -2.2 [-5.1, 0.7] n.s. |
+
+- **Against the fine-tune:** the same verdict in every cell as with reader seed 0. The decoder leads in Grade 2 under flips and writing, the fine-tune leads in Grade 1 under OCR noise, and the other three cells are ties.
+- **Against the pipeline:** the seed-averaged decoder is 15.0 to 27.5 points ahead in every cell; the smallest lower bound is +11.9 (Grade 2, OCR).
+- **Recovery range for Qwen on CommonsenseQA:** 57% to 85% with seed-averaged decoders (57.5% in Grade 2 OCR, 85.1% in Grade 1 flips). The paper's "58% to 85%" is from seed 0 (57.6%); single seeds span 54% to 86%.
+- **Seed spread:** sd 0.05 to 0.86 points, the same size as on GSM8K.
+
+### Clean braille
+
+| Data | Gr. | Seeds 0 / 1 / 2 | Mean (sd) | Pipeline | Avg decoder minus pipeline | Seed 0 only | Noise-trained LoRA, 3 seeds | Avg decoder minus it | Clean-trained LoRA, seed 0 | Avg decoder minus it |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GSM8K | 1 | 79.23 / 77.94 / 76.72 | 77.96 (1.26) | 81.50 | -3.5 [-4.5, -2.5] | -2.3 [-3.3, -1.3] | 86.02 | -8.1 [-10.0, -6.1] | 87.34 | -9.4 [-11.6, -7.2] |
+| GSM8K | 2 | 79.98 / 80.44 / 79.53 | 79.98 (0.46) | 80.74 | -0.8 [-1.7, 0.2] n.s. | -0.8 [-1.9, 0.3] n.s. | 84.00 | -4.0 [-6.0, -2.0] | 87.26 | -7.3 [-9.4, -5.2] |
+| CSQA | 1 | 67.98 / 67.73 / 67.90 | 67.87 (0.13) | 68.06 | -0.2 [-0.7, 0.3] n.s. | -0.1 [-0.6, 0.4] n.s. | 74.91 | -7.0 [-9.4, -4.7] | 73.79 | -5.9 [-8.3, -3.5] |
+| CSQA | 2 | 68.06 / 68.14 / 67.90 | 68.03 (0.12) | 68.06 | -0.0 [-0.6, 0.5] n.s. | +0.0 [-0.6, 0.6] n.s. | 69.42 | -1.4 [-3.9, 1.1] n.s. | 70.35 | -2.3 [-5.2, 0.6] n.s. |
+
+- **Clean cost against the pipeline (Qwen):** on GSM8K 3.5 points in Grade 1 (significant) and 0.8 in Grade 2 (not significant); none on CommonsenseQA. Reader seed 0 was the best of three on clean Grade 1 GSM8K (79.2 against 77.9 and 76.7), so the seed-0 figure of 2.3 understated the cost. The paper's "1.0 to 4.6 points below on GSM8K" still covers 3.5; the Llama cells (4.4 and 2.3 at 8192) have reader seed 0 only.
+- **Against fine-tuning on clean braille:** the fine-tuned models lead by 4.0 to 9.4 points in three of four cells for both the noise-trained and the clean-trained LoRA, and Grade 2 CommonsenseQA is a tie for both. This matches the paper's statement that the decoder loses on clean English braille; the Grade 1 GSM8K gap to the noise-trained LoRA grows from 6.8 to 8.1 with three reader seeds.
+
+### GSM8K under noise, for completeness (all at 8192)
+
+Unchanged from the "Token limit" section: seed-averaged decoder minus seed-averaged LoRA is +8.1 [5.7, 10.4], +5.0 [2.8, 7.2], -1.7 [-3.9, 0.6] (Grade 1 flips, writing, OCR) and +12.7 [10.4, 14.9], +8.4 [6.1, 10.7], +1.5 [-0.5, 3.6] (Grade 2); recovery 39% to 61% on seed means.
+
+### Not as planned
+
+- Nothing was cut: the clean condition fit. GPU time for this part: 7.0 hours of the 15-hour budget (CommonsenseQA decoding 3.5, clean decoding 3.4, answering 0.2).
+- Ten of sixteen decoding jobs show FAILED in Slurm from the vLLM teardown abort; every answering job found its inputs and completed, and all 20 answer files are full length.
+- The Llama rows and the k=64 runs still rest on reader seed 0.
