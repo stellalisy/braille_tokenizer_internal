@@ -559,3 +559,22 @@ The character reader, translator, word prior and braille cell LM were retrained 
 Every GSM8K claim holds: no interval changes sign or significance. The reader's seed sd (0.1 to 1.2) is in line with the LoRA's (0.3 to 1.0), unlike Chinese.
 
 **Open issue found by the helper and confirmed:** the decoder's answers (`exp/nc/g*/qa_qwen`, also k=64) were generated with `max_tokens` 1024, while the LoRA evaluations and the Phase A pipeline rows used 8192 and the paper caption says 8,192. Temperature is 0.0 in all. 16 of 1,319 answers are truncated in G1 OCR, so the mismatch works against the decoder by at most about a point. Re-answering every decoder output at 8192 is running; the numbers above will be superseded by that.
+
+## Token limit: decoder answers redone at 8,192 (2026-12-13)
+
+Audit and re-answering by the helper (`docs/reports/english_reader_seeds.md`, section "Token limit"; commits `969dc2a`, `fea973e`; cells in `exp/nc/seeds/token_limit.json`). All runs are greedy (temperature 0.0). Qwen decoder, k=64, reader-seed and Qwen correction-baseline answers were at 1024 and are now redone at 8192 in `*_8k` directories; pipeline, word reader, LoRA and 235B rows were already at 8192. Llama rows are all at 1024 (like for like among themselves); their re-answering is running. 3.8 GPU-hours.
+
+No claim changes; the largest shift is 0.4 points. CommonsenseQA cells are identical at both limits.
+
+GSM8K, 10% noise, k=16, three reader seeds at 8192, minus three-seed noise-trained LoRA (supersedes the table in the previous section):
+
+| Grade | Noise | Decoder mean (sd) | Difference |
+|---|---|---|---|
+| 1 | flips | 59.11 (1.19) | +8.1 [5.7, 10.4] |
+| 1 | writing | 56.13 (0.42) | +5.0 [2.8, 7.2] |
+| 1 | OCR | 49.15 (0.91) | -1.7 [-3.9, 0.6] |
+| 2 | flips | 59.94 (0.61) | +12.7 [10.4, 14.9] |
+| 2 | writing | 55.70 (0.36) | +8.4 [6.1, 10.7] |
+| 2 | OCR | 50.07 (0.19) | +1.5 [-0.5, 3.6] |
+
+Seed-0 decoder at 8192 (GSM8K): G1 clean 79.2, flips 59.5, writing 56.3, OCR 49.4; G2 clean 80.0, flips 59.9, writing 55.4, OCR 50.0. k=64 under OCR at 8192 minus LoRA: GSM8K G1 51.6, +0.7 [-1.7, 3.2]; G2 53.8, +5.2 [3.0, 7.5]; CSQA unchanged (-4.4 [-7.2, -1.7], +0.9 [-1.9, 3.7]). Decoder lead over spell check and LLM correction unchanged (21.6 to 39.7 points GSM8K, 9.2 to 27.9 CSQA).

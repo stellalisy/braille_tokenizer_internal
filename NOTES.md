@@ -943,3 +943,7 @@ With our reader averaged over three seeds the 8B lead at beam 64 is +0.38 with a
 ## English reader seeds and a token-limit mismatch (2026-12-13)
 
 GSM8K claims hold with the reader averaged over three seeds. The helper found that decoder answers used max_tokens 1024 while the LoRA and pipeline rows used 8192. Decision: re-answer all decoder outputs at 8192 (cheap, no re-decoding) and replace the paper numbers with those, rather than describe the mismatch in a caption. Paper edits for the English seeds wait for that run so the tables change once.
+
+## Token limit resolved for Qwen rows (2026-12-13)
+
+Re-answering at 8192 moves no decoder cell by more than 0.4 points and changes no verdict. Paper: the fine-tuning paragraph now quotes three-seed, 8192 GSM8K numbers; limitations and prompts appendix updated (greedy decoding stated). Table tab:nc cells still show the 1024 values; they will be replaced once the Llama rows are redone at 8192 (helper running) so the table uses one limit.
