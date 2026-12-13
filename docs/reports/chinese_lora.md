@@ -205,3 +205,59 @@ python scripts/zh_lora.py ci --no-bleu --cond 10per=<ours jsonl> --cond notone=<
 ```
 
 **GPU time:** 8.3 h (1.7B LoRA 1.4 per seed, 8B LoRA 2.7 per seed, evaluation 0.1).
+
+## Seeds of our reader (2026-12-13)
+
+With our reader retrained under two more seeds, its lead over the 8B LoRA at beam 64 is no longer significant at the 5% level. The seed-averaged reader is 0.38 CER ahead of the seed-averaged 8B LoRA at both tone rates, with intervals that just include zero (p = 0.07). The lead at 1.7B is unchanged.
+
+**What was reseeded.** The reader (50,000 steps) and the braille cell LM (20,000 steps) were retrained with seeds 1 and 2, same recipe as seed 0, only `--seed` changed. The seed sets the initialisation and the batch order. The 64-candidate beam was rerun on dev and test for each seed, the candidates were rescored with the 8B prior, and the four weights were re-tuned on dev for each seed and prior with the same grid (`scripts/zh_eval.py`). The tone channel has no trained parameters and its keep rate (0.1) was kept. Seed 0 outputs are untouched. Beam 16 was not rerun: the top 16 of a 64-wide beam are not the candidates of a 16-wide beam.
+
+Reader alone and what the beam contains (no print prior):
+
+| Reader seed | Greedy dev CER (300 sentences, in training) | Top reading, test 10% / 0% tones | Correct sentence in beam, test 10% / 0% tones | Best candidate CER, test 10% / 0% tones | Cell LM dev bits per cell |
+|---|---|---|---|---|---|
+| 0 | 5.16 | 4.64 / 4.76 | 80.2 / 79.7 | 1.51 / 1.52 | 2.247 |
+| 1 | 4.70 | 5.18 / 5.32 | 80.0 / 79.2 | 1.50 / 1.54 | 2.235 |
+| 2 | 4.89 | 4.68 / 4.74 | 79.8 / 78.8 | 1.51 / 1.56 | 2.248 |
+
+Full model at beam 64, CER (%), weights tuned on dev per seed:
+
+| Prior | Tones kept | Dev, seeds 0 / 1 / 2 | Test, seeds 0 / 1 / 2 | Test mean ± std |
+|---|---|---|---|---|
+| 1.7B | 10% | 2.69 / 3.08 / 2.79 | 2.50 / 2.69 / 2.53 | 2.57 ± 0.10 |
+| 1.7B | 0% | 2.77 / 3.24 / 2.83 | 2.56 / 2.71 / 2.59 | 2.62 ± 0.08 |
+| 8B | 10% | 2.61 / 2.99 / 2.69 | 2.38 / 2.70 / 2.49 | 2.52 ± 0.16 |
+| 8B | 0% | 2.64 / 3.11 / 2.71 | 2.48 / 2.60 / 2.56 | 2.55 ± 0.06 |
+
+Seed-averaged reader against seed-averaged LoRA, size-matched, 2,000 test sentences, paired bootstrap with 10,000 resamples and seed 0 (positive means our reader is better):
+
+| Prior | Tones kept | Ours, 3-seed average | LoRA, 3-seed average | LoRA minus ours | Seed-0 reader, for reference |
+|---|---|---|---|---|---|
+| 1.7B | 10% | 2.57 [2.19, 3.02] | 4.35 [4.02, 4.74] | +1.78 [1.40, 2.09] | +1.85 [1.48, 2.15] |
+| 1.7B | 0% | 2.62 [2.25, 3.07] | 4.41 [4.06, 4.80] | +1.79 [1.40, 2.10] | +1.85 [1.47, 2.15] |
+| 8B | 10% | 2.52 [2.13, 2.98] | 2.90 [2.69, 3.13] | +0.38 [-0.04, 0.73], p = 0.07 | +0.52 [0.12, 0.85] |
+| 8B | 0% | 2.55 [2.17, 2.99] | 2.92 [2.71, 3.15] | +0.38 [-0.03, 0.72], p = 0.07 | +0.44 [0.04, 0.77] |
+
+- **8B: a lead of 0.38 CER that is not significant.** Seed 0 was the best of the three reader seeds at 8B (2.38 against 2.70 and 2.49 at 10% tones), so the earlier +0.52 was partly a lucky seed. Every reader seed is still numerically ahead of every 8B LoRA seed (worst reader 2.70, best LoRA 2.88).
+- **1.7B: the lead holds** at about 1.8 CER, a 41% relative reduction, with intervals far from zero.
+- **Our reader varies more across seeds than the LoRA** (std 0.06 to 0.16 against 0.03 to 0.04). Seed 1 is the weakest on dev and on test at both priors.
+- **The beam itself does not vary:** the correct sentence is in the beam for 79.8 to 80.2% of test sentences and the best candidate has 1.50 to 1.51% CER in all three seeds. The seed differences come from ranking, not from what the beam contains.
+- **Exact match** stays well ahead: 66.8 for the seed-averaged reader against 57.8 for the 8B LoRA, 64.8 against 46.9 at 1.7B.
+- **The interval** treats the three seeds as fixed and resamples sentences; with three seeds per side the across-seed spread itself is only roughly known.
+
+As before, the reader shares the GPU with the vLLM scorer during beam search and the logs show allocator out-of-memory warnings that were retried (18 to 28 per job); every output file is complete (2,000 test and 1,000 dev sentences per condition).
+
+Runs: `exp/zh/seeds/s{1,2}/reader`, `cell_lm`, `k64/features`, `k64/eval_Qwen3-{1.7B,8B}.json`, per-sentence test outputs in `k64/`; intervals in `exp/zh/seeds/ci_k64_{1.7b,8b}.json`. Jobs 625432 to 625442. Code at commit dc9698d: `scripts/zh_reader_seeds_submit.sh`, `scripts/zh_reader_seed_beam.sh`; `scripts/zh_lora.py ci` now accepts several files for our reader (`--cond cond=file1,file2,...`), tested in `tests/test_zh_lora.py`.
+
+```
+bash scripts/zh_reader_seeds_submit.sh "1 2"
+# per seed s:
+python scripts/zh_train.py --task reader --out exp/zh/seeds/s$s/reader --seed $s
+python scripts/zh_train.py --task cell_lm --out exp/zh/seeds/s$s/cell_lm --steps 20000 --batch 64 --lr 3e-4 --eval-every 2000 --seed $s
+python scripts/zh_features.py --split {dev,test} --k 64 --out exp/zh/seeds/s$s/k64/features --reader exp/zh/seeds/s$s/reader/model.pt --cell-lm exp/zh/seeds/s$s/cell_lm/model.pt
+python scripts/zh_rescore.py --dir exp/zh/seeds/s$s/k64/features --split {dev,test} --llm Qwen/Qwen3-8B --llm-revision b968826d9c46dd6066d109eabc6255188de91218
+python scripts/zh_eval.py --dir exp/zh/seeds/s$s/k64/features --llm {Qwen3-1.7B,Qwen3-8B}
+python scripts/zh_lora.py ci --no-bleu --cond 10per=<seed 0 jsonl>,<seed 1 jsonl>,<seed 2 jsonl> --cond notone=<same for notone> --system lora3=<seed 0 run>,<seed 1 run>,<seed 2 run> --system lora_s0=<seed 0 run> --out exp/zh/seeds/ci_k64_<size>.json
+```
+
+**GPU time:** 8.1 h (reader 1.2 per seed, cell LM 0.1 per seed, beam 64 with both priors 0.9 dev and 1.8 test per seed). Tuning and intervals ran on CPU.
