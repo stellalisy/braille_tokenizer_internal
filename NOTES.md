@@ -927,3 +927,7 @@ The helper ended its turn before the seed runs finished, so I ran the seed-avera
 ## Related work drafted
 
 Three paragraphs: braille and LLMs, noisy-channel decoding (new, since the decoder leads the paper), new vocabularies. Twelve bib entries added; three were checked against a web search (pinyin input, trans-tokenization, BLT), the rest are from memory and need a check before submission. Dropped from the outline plan for lack of a verified reference: BT5, SambaLingo, SLAM-ASR, logit lens, romanization.
+
+## Paper: from-scratch intro and prompts appendix
+
+Filled both placeholders. Prompt templates copied from BrailleBench make_braille_prompt (ext/braillebench/src/evaluate_braille.py); scoring rules from brltok/scoring.py. Sampling temperature is not stated in the appendix because I did not verify it per run. Remaining placeholders: noise appendix intro line, affiliation, email.
