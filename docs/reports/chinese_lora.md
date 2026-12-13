@@ -157,3 +157,51 @@ python scripts/zh_lora.py ci --cond 10per=<beam k jsonl> --cond notone=<beam k j
 ```
 
 **GPU time:** 4.1 h (beam 32: dev 0.5, test 0.9; beam 64: dev 0.9, test 1.8). Tuning and intervals ran on CPU.
+
+## LoRA training seeds (2026-12-12)
+
+The LoRA results do not depend on the training seed, and every comparison above holds against the seed-averaged LoRA. Over three seeds the test CER at 10% tones kept is 4.35 ± 0.04 for the 1.7B LoRA and 2.90 ± 0.03 for the 8B LoRA. At beam 64 our reader with the 8B prior stays significantly ahead of the seed-averaged 8B LoRA (2.38 vs 2.90 CER, difference 0.52 [0.12, 0.85]); at beam 16 the two remain tied.
+
+Seeds 1 and 2 use the seed 0 recipe unchanged (Braille ASCII, 12,000 steps); the seed sets the LoRA initialisation and the batch order. CER (%) per seed, mean and sample standard deviation:
+
+| LoRA | Set | Seed 0 | Seed 1 | Seed 2 | Mean ± std |
+|---|---|---|---|---|---|
+| 1.7B | Test, 10% tones | 4.36 | 4.39 | 4.31 | 4.35 ± 0.04 |
+| 1.7B | Test, 0% tones | 4.38 | 4.45 | 4.40 | 4.41 ± 0.04 |
+| 1.7B | Dev (1,000), 10% tones | 4.90 | 4.49 | 4.37 | 4.59 ± 0.28 |
+| 8B | Test, 10% tones | 2.93 | 2.88 | 2.90 | 2.90 ± 0.03 |
+| 8B | Test, 0% tones | 2.95 | 2.90 | 2.91 | 2.92 ± 0.03 |
+| 8B | Dev (1,000), 10% tones | 2.97 | 2.97 | 2.96 | 2.97 ± 0.01 |
+
+Test BLEU-4 at 10% tones is 92.08, 92.09, 92.09 for the 1.7B seeds and 94.44, 94.56, 94.48 for the 8B seeds.
+
+Our reader against the seed-averaged LoRA, same size of prior, 2,000 test sentences. For the average, each sentence's edit distance is the mean of its edit distances under the three seeds, and the denominator is the reference length, which is the same for every seed. The averaged CER therefore equals the mean of the three per-seed CERs. The paired interval resamples sentences (10,000 resamples) with the averaged LoRA errors and our reader's errors; positive means our reader is better. Our reader is one run.
+
+| Prior | Beam | Tones kept | Ours | LoRA, 3-seed average | LoRA minus ours |
+|---|---|---|---|---|---|
+| 1.7B | 16 | 10% | 2.87 [2.47, 3.33] | 4.35 [4.02, 4.74] | +1.48 [1.10, 1.80] |
+| 1.7B | 16 | 0% | 2.94 [2.55, 3.40] | 4.41 [4.06, 4.80] | +1.47 [1.08, 1.79] |
+| 1.7B | 64 | 10% | 2.50 [2.14, 2.94] | 4.35 [4.02, 4.74] | +1.85 [1.48, 2.15] |
+| 1.7B | 64 | 0% | 2.56 [2.20, 3.00] | 4.41 [4.06, 4.80] | +1.85 [1.47, 2.15] |
+| 8B | 16 | 10% | 2.80 [2.41, 3.26] | 2.90 [2.69, 3.13] | +0.10 [-0.32, 0.45], p = 0.58 |
+| 8B | 16 | 0% | 2.87 [2.48, 3.33] | 2.92 [2.71, 3.15] | +0.05 [-0.37, 0.40], p = 0.75 |
+| 8B | 64 | 10% | 2.38 [2.02, 2.82] | 2.90 [2.69, 3.13] | +0.52 [0.12, 0.85], p = 0.014 |
+| 8B | 64 | 0% | 2.48 [2.12, 2.92] | 2.92 [2.71, 3.15] | +0.44 [0.04, 0.77], p = 0.037 |
+
+- **Seed variation is small next to every gap reported here:** 0.03 to 0.04 CER points on test.
+- **The 8B result at beam 64 stays significant** at both tone rates, with slightly wider intervals than against seed 0 alone (lower ends 0.12 and 0.04).
+- **Dev varies more for the 1.7B LoRA** (4.90, 4.49, 4.37) than test does.
+
+The intervals cover test-sentence sampling and, through the average, LoRA seed variation. They do not cover the seed of our reader, which was trained once.
+
+Runs: `exp/zh/lora/q1.7b_ascii_12k_s{1,2}`, `q8b_ascii_12k_s{1,2}`; intervals in `exp/zh/lora/ci_seeds_k{16,64}_{1.7b,8b}.json`. Seed averaging in `scripts/zh_lora.py ci` at commit 932cde3.
+
+```
+python scripts/zh_lora.py train --format ascii --seed {1,2} --out exp/zh/lora/q1.7b_ascii_12k_s{1,2} --steps 12000 --eval-every 1000
+python scripts/zh_lora.py train --format ascii --seed {1,2} --model Qwen/Qwen3-8B --revision b968826d9c46dd6066d109eabc6255188de91218 --max-tokens 5000 --out exp/zh/lora/q8b_ascii_12k_s{1,2} --steps 12000 --eval-every 1000
+python scripts/zh_lora.py eval --run exp/zh/lora/<run> --split dev --conds 10per
+python scripts/zh_lora.py eval --run exp/zh/lora/<run> --split test --conds 10per,notone
+python scripts/zh_lora.py ci --no-bleu --cond 10per=<ours jsonl> --cond notone=<ours jsonl> --system lora3=<seed 0 run>,<seed 1 run>,<seed 2 run> --out exp/zh/lora/ci_seeds_k<beam>_<size>.json
+```
+
+**GPU time:** 8.3 h (1.7B LoRA 1.4 per seed, 8B LoRA 2.7 per seed, evaluation 0.1).
