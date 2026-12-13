@@ -907,3 +907,11 @@ On photos the decoder and a large corrector combine: the 235B model correcting o
 - With this, on noisy GSM8K the decoder is significantly ahead of the noise-trained LoRA in 5 of 6 cells (k=16 for flips and writing, k=64 for Grade 2 OCR) and ties in Grade 1 OCR. The flips and writing cells were not rerun at k=64, so the paper mixes k there and says so.
 - Cost is the weak point: about 14 s per question at k=64. Not run: flips and writing at k=64 (about 24 GPU-hours for the rest of the test set).
 - Paper: the fine-tuning paragraph now gives the k=64 OCR results and their time cost.
+
+## 2026-12-12: three seeds for the noise-trained plain LoRA
+
+- Stella asked why I had not started this at once; submitted immediately after. Seeds 1 and 2 use the same recipe as seed 0.
+- Seed spread is small (sd at most 1.7 points, usually under 1) and no conclusion changes: decoder significantly ahead in 6 of 12 noisy cells, LoRA in 1 (Grade 1 CSQA under OCR), 5 ties; LoRA ahead on clean braille in 3 of 4 cells.
+- One oddity: the Grade 2 seed-1 adapter scores 81.9 on print GSM8K against 88 to 89 for the other runs. Its braille scores are in line with the other seeds. Not investigated.
+- The k=64 OCR comparison in the paper is still against seed 0 only (the seed means are within 0.7 of seed 0 in those cells).
+- The Chinese LoRA baselines are still one seed.

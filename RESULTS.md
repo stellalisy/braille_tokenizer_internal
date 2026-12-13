@@ -456,3 +456,30 @@ Section appended to `docs/reports/english_beam.md` (commit 9c11b45; `scripts/eng
 | 2 | 50.3 [47.6, 53.0] | 53.9 [51.2, 56.6] | +3.6 [2.0, 5.2] | 48.8 [46.1, 51.5] | +5.1 [2.5, 7.7] |
 
 Decoding at k=64 took about 5.2 hours per grade on one H200 against about 1.3 at k=16 (about 14 s per question, including the two extra readings the script writes).
+
+## Noise-trained plain LoRA: three training seeds against the decoder (2026-12-12)
+
+Commands: `bash scripts/phasec_noise_seeds_submit.sh` (seeds 1 and 2, same recipe as seed 0), `python scripts/lora_seeds_vs_decoder.py --seeds 0,1,2` (output `exp/ci/lora_seeds_vs_decoder.json`). liblouis 3.32.0. About 4.7 GPU-hours (training 1.8, evaluation 2.8).
+Decoder = revision 3 joint decoding at k=16, stock Qwen3-1.7B answers. Difference = decoder minus the seed-averaged LoRA, paired 95% bootstrap interval over test items; sd = sample std of LoRA accuracy over the three seeds.
+
+| Grade | Input | Task | Decoder | LoRA seeds 0 / 1 / 2 | LoRA mean (sd) | Difference |
+|---|---|---|---|---|---|---|
+| 1 | clean | CSQA | 68.0 | 75.4 / 74.9 / 74.5 | 74.9 (0.5) | -6.9 [-9.3, -4.6] |
+| 1 | clean | GSM8K | 79.2 | 85.8 / 86.9 / 85.4 | 86.0 (0.8) | -6.8 [-8.8, -4.8] |
+| 1 | flips | CSQA | 63.6 | 64.1 / 63.5 / 63.1 | 63.5 (0.5) | +0.0 [-2.9, 2.9] |
+| 1 | flips | GSM8K | 59.5 | 50.5 / 52.1 / 50.6 | 51.1 (0.9) | +8.5 [6.0, 11.0] |
+| 1 | writing | CSQA | 62.2 | 63.7 / 63.4 / 66.5 | 64.5 (1.7) | -2.4 [-5.1, 0.4] |
+| 1 | writing | GSM8K | 56.2 | 51.0 / 50.2 / 52.2 | 51.2 (1.0) | +5.0 [2.6, 7.4] |
+| 1 | OCR | CSQA | 56.4 | 64.8 / 65.5 / 64.5 | 65.0 (0.5) | -8.5 [-11.4, -5.7] |
+| 1 | OCR | GSM8K | 49.1 | 50.1 / 51.6 / 50.8 | 50.8 (0.7) | -1.7 [-4.1, 0.8] |
+| 2 | clean | CSQA | 68.1 | 70.8 / 68.1 / 69.4 | 69.4 (1.3) | -1.4 [-3.8, 1.2] |
+| 2 | clean | GSM8K | 79.8 | 84.0 / 83.6 / 84.4 | 84.0 (0.4) | -4.2 [-6.3, -2.1] |
+| 2 | flips | CSQA | 62.7 | 58.2 / 58.2 / 56.8 | 57.8 (0.8) | +5.0 [2.0, 7.9] |
+| 2 | flips | GSM8K | 59.7 | 47.0 / 48.1 / 46.8 | 47.3 (0.7) | +12.5 [10.0, 15.0] |
+| 2 | writing | CSQA | 62.8 | 58.5 / 56.8 / 58.2 | 57.8 (0.9) | +5.0 [2.1, 7.8] |
+| 2 | writing | GSM8K | 55.0 | 47.7 / 47.5 / 46.8 | 47.3 (0.5) | +7.7 [5.3, 10.2] |
+| 2 | OCR | CSQA | 57.3 | 59.3 / 59.5 / 59.7 | 59.5 (0.2) | -2.2 [-5.1, 0.7] |
+| 2 | OCR | GSM8K | 50.3 | 48.8 / 48.3 / 48.5 | 48.5 (0.3) | +1.8 [-0.5, 4.2] |
+
+LoRA print accuracy per seed: GSM8K G1 88.7 / 88.9 / 89.5, G2 89.4 / 81.9 / 88.2; CSQA G1 74.8 / 74.7 / 75.6, G2 76.3 / 74.7 / 76.6.
+The pattern of the one-seed table holds: of 12 noisy cells the decoder is significantly ahead in 6, the LoRA in 1, 5 are ties.
