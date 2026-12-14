@@ -1036,3 +1036,14 @@ Consequence for framing, my reading: "correct before translating" stands (reader
 
 - The noise-trained LoRA drew its training noise rate from U[0, 0.15] (NOTES, Phase C noise-trained LoRA setup; `--train-noise 0.15`). The paper said "rates up to 10%"; corrected to 0 to 15% in both places. The baseline therefore saw every test rate in training.
 - Stock print GSM8K differs by run (82.4 to 83.0); the setup section now says each table uses its own run's print score. Still open: "5,078" (render check) against 5,080 (2 x 2,540) question counts; which 8B model is the print prior in the 235B paragraph; reader spread 1.2 against 1.3.
+
+## 2026-12-14: appendix pruned (Stella: bookkeeping belongs in the repo, not the paper)
+
+The full pre-prune paper is kept at `docs/paper_snapshots/acl_latex_054c8f3_full_appendix.tex` (also Overleaf commit 054c8f3). Removed from the paper:
+- Appendix "Detailed results" (the old results prose: per-cell intervals, seed-by-seed accounts, 64-candidate English rerun, word-reader comparison, thinking-on recovery shares, Chinese 16/32/64-candidate and no-tone details, decoding times, photograph breakdown and memorization check, gate threshold details).
+- Token study appendix except one summary paragraph: stock-tokenizer pilot table, tokenizer and embedding method, from-scratch CTC tables (one seed), frozen-body grids, zero-shot table, noise transplant table, encoder/LoRA ablations (seed 0), layer-alignment figure, braille output head (one seed).
+- Appendix "Human-transcribed braille" (ICEB rulebook examples; liblouis is in-sample on them).
+- Appendix "Refusal behavior on braille prompts" (string-match classifier); the limitations keep one sentence with no result.
+- Main text: the sentence on 64 candidates narrowing the one loss at 10% noise; the stock-tokenizer cost sentence; pointers to the removed appendix; "position maps" and "distillation loss" in the training-data paragraph.
+Kept in the appendix: token summary paragraph, prompts/decoding/scoring, six supporting tables (stock models clean, pipeline under noise for Llama and thinking, pipeline input quality, reader components, 2% and 5% noise, fixed-answerer comparison), reproducibility.
+All removed results remain in RESULTS.md and docs/reports/.

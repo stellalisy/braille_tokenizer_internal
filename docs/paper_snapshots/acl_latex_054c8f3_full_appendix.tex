@@ -1,0 +1,945 @@
+\documentclass[11pt]{article}
+
+% Change "review" to "final" to generate the final (sometimes called camera-ready) version.
+% Change to "preprint" to generate a non-anonymous version with page numbers.
+\usepackage[review]{acl}
+
+% Standard package includes
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+
+% Added for this paper
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,arrows.meta}
+\usepackage[section]{placeins} % keep floats inside their section
+
+% Outline helpers. \todo marks text still to write; \pending marks a result we do not have yet.
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\plan}[1]{\textcolor{blue}{\textit{[Plan: #1]}}}
+\newcommand{\pending}{\textcolor{gray}{--}}
+
+\title{Reading Braille That Rules Cannot Read}
+
+\author{Stella Li \\
+  \todo{affiliation} \\
+  \texttt{\todo{email}}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Language models read braille through rule-based back-translation, and one damaged cell in fifty is enough to break it.
+A model answering from back-translated text loses a quarter of its GSM8K accuracy at 2\% cell noise and three quarters at 10\%, a 235B model still loses about half, and Chinese braille written without tone marks cannot be back-translated at all.
+The damage cannot be repaired in print. One wrong dot turns a number into a different number, and a spell checker or an LLM correcting the print recovers at most 2\% of the lost GSM8K accuracy.
+We correct braille in braille, before translating it.
+Our reader scores candidate readings of each braille word against the observed cells with an error channel over cells, a language model over braille, and a frozen LLM's print prior. Its output is print that any model can answer from.
+At 10\% cell noise it recovers 58\% to 91\% of the lost accuracy on CommonsenseQA and 39\% to 67\% on GSM8K.
+Reading braille separates from answering questions. A model fine-tuned on noisy braille scores higher from our reader's text than from the braille it was trained to read in 32 of 40 conditions and never lower.
+The same design reads Chinese braille without most tone marks at 2.6\% character error, against 25.6\% for the best released model and 4.4\% for the same LLM fine-tuned on the same data.
+On photographs it reads 75\% more words than back-translation, and a large LLM corrects more from its reading than from the back-translation.
+The correction comes from language priors. The error channel alone does not help, a small language model over braille recovers about half of the gain with no LLM in the reader, and the LLM's print prior alone recovers all of it.
+\end{abstract}
+
+%======================================================================
+\section{Introduction}
+\label{sec:intro}
+
+A language model that solves a math problem in print fails on the same problem in braille. Qwen3 1.7B scores 69.4 on GSM8K in print and 2.4 when the question is written in Grade~1 Braille ASCII \citep{zhang2026braillebench}. The model has the knowledge. What it lacks is a way to read.
+
+For clean English braille, rules supply one. liblouis 3.32 back-translates 97.6\% of Grade~2 test sentences exactly, and a model answering from its output scores within 2 points of print. Back-translation followed by a language model is therefore how braille reaches a model in practice, and on clean braille nothing learned improves on it.
+
+This paper is about the braille that rules cannot read. Back-translation decides each cell on its own, so it has no tolerance for error. With one cell in fifty damaged, a model answering from back-translated text loses 17 to 20 points on GSM8K, and at 10\% cell noise it loses about 60. Chinese braille is usually written without most tone marks, so a syllable no longer identifies a character and rule-based reading produces unusable text. Photographed braille, read by an optical recognizer, arrives with cell errors of its own.
+
+A larger model does not help, and neither does fixing the text afterwards. A 235B model answering from back-translated text at 10\% noise loses about half its GSM8K accuracy. A spell checker, or the answering model asked to fix the back-translated text, wins back at most 2\% of the GSM8K loss. Once a damaged numeric indicator has turned a number into letters, or one digit into another, the print no longer says what the braille said, and the print it does contain is fluent.
+
+We correct braille in braille, before translating it. Our reader keeps the observed cells and asks which intended braille, and which print text, most plausibly produced them. It combines an error channel over cells, a language model over braille that never sees print, and an LLM's probability of the print text (Section~\ref{sec:nc}, Figure~\ref{fig:arch}). Its output is print, so any model can answer from it, and no LLM weight is trained.
+
+Two results change how the problem looks. First, reading braille separates from answering questions. Fine-tuning a model on noisy braille teaches it both to read and to answer, and its advantage is in the answering: the fine-tuned model itself scores higher from our reader's text than from the braille it was trained on. A model does not need to be adapted to braille; it needs a reader in front of it. Second, the reader works because of what it knows about language. A model of which cells get confused corrects nothing on its own. A prior over braille recovers about half of the gain, and an LLM's prior over print recovers all of it.
+
+\paragraph{Contributions.}
+\begin{itemize}
+\item \textbf{The task: braille that rules cannot read.} We set up reading under three kinds of difficulty: English braille with cell errors (random dot flips, a writing-error profile, and a profile measured on an optical recognizer), photographs of braille, and Chinese braille without tone marks. Back-translation followed by an LLM collapses on all of them at every model size we test, and on question answering correcting the print afterwards does not repair it.
+\item \textbf{The method: correct before translating.} A noisy-channel reader that scores candidate readings against the observed cells with an error channel, a braille prior and an LLM print prior, decoded jointly. The same design reads English braille word by word and Chinese braille sentence by sentence. With the answering model held fixed, it reads braille more accurately than a model fine-tuned to read it in all 24 conditions at 5\% and 10\% noise and in 7 of 12 at 2\%, and never less accurately.
+\item \textbf{The finding: correction needs a language prior, and print carries most of it.} The error channel alone does not help. A 6-layer language model over braille cells, with no LLM in the reader, recovers 51\% to 80\% of the gain on GSM8K and 38\% to 54\% on CommonsenseQA and decodes 3 to 4.5 times faster. The LLM's print prior alone recovers the full gain, and with it the braille prior is redundant. On Chinese braille the print prior, which chooses among homophones, cuts character error by a third.
+\end{itemize}
+We also report a controlled negative result (Appendix~\ref{app:tokens}): giving a frozen LLM new braille tokens and embeddings works on clean braille, but is not needed.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[font=\footnotesize, node distance=4.5mm,
+      box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, text width=0.86\linewidth},
+      part/.style={draw, align=center, inner sep=2.5pt, text width=0.19\linewidth, minimum height=8.5mm, font=\scriptsize},
+      arr/.style={-{Latex[length=1.6mm]}, semithick}]
+    \node[box] (in) {Braille cells, possibly wrong or ambiguous};
+    \node[box, below=of in] (cand) {Reader proposes 16 candidates per braille word};
+    \node[part, below=6mm of cand.south west, anchor=north west] (p1) {Reader score};
+    \node[part, right=1.2mm of p1] (p2) {Error channel};
+    \node[part, right=1.2mm of p2] (p3) {Braille prior};
+    \node[part, right=1.2mm of p3, fill=black!10] (p4) {Print prior: frozen LLM};
+    \node[draw, dashed, rounded corners=2pt, inner sep=2.5pt, fit=(p1)(p4)] (score) {};
+    \node[box, below=6.5mm of score] (out) {Print text};
+    \node[box, below=of out, fill=black!10] (ans) {Any unmodified answering LLM};
+    \draw[arr] (in) -- (cand);
+    \draw[arr] (cand) -- (cand |- score.north);
+    \draw[arr] (score) -- node[right, font=\scriptsize]{weighted sum, words picked jointly} (out);
+    \draw[arr] (out) -- (ans);
+  \end{tikzpicture}
+  \caption{The noisy-channel reader. Each candidate reading of a braille word is scored by four terms, and a frozen LLM supplies the print prior. The output is print text, so any model can answer from it. No LLM weight is trained (shaded boxes are frozen LLMs).}
+  \label{fig:arch}
+\end{figure}
+
+%======================================================================
+\section{Background and Related Work}
+\label{sec:background}
+
+\paragraph{Braille.} A braille cell has six dot positions, giving 63 non-blank patterns. Unified English Braille comes in two grades. Grade~1 writes one cell per letter, with indicator cells for capitals and numbers; digits are the letters a to j after a numeric indicator. Grade~2 adds contractions, in which one or two cells stand for a letter group or a whole word, and the meaning of a cell depends on where it stands: the cell for \texttt{k} alone is the word ``knowledge''. Braille text is stored either as Unicode braille patterns or as Braille ASCII, which maps each cell to a printable character. Mainland Chinese braille writes each syllable as an initial cell, a final cell and an optional tone cell, and writers usually leave the tone out.
+
+\paragraph{Braille and language models.} BrailleBench \citep{zhang2026braillebench} measures how well LLMs answer questions posed in braille and reports a large gap to print; it evaluates models and does not train them. BrailleLLM \citep{huang2025braillellm} adds braille tokens initialized from print and fine-tunes with LoRA \citep{hu2022lora}. Vision-Braille \citep{wu2024visionbraille} fine-tunes a full model to translate Chinese braille with dropped tones, and we use its corpora. Each of these changes the model or only tests it. To our knowledge none keeps the model frozen or reports the rule-based translator as a baseline, which on clean English braille is the system to beat. Stock tokenizers are also costly on braille: no cell is a single token, and Grade~2 Braille ASCII costs 1.5 times the tokens of print (Appendix~\ref{app:tokens}).
+
+\paragraph{Noisy-channel decoding.} Reading an ambiguous or damaged signal by combining an error model with a language model is the classic noisy-channel recipe for spelling correction \citep{kernighan1990,brill2000}, and it returned in neural machine translation, where a language model rescores candidate translations \citep{yu2017neural,yee2019}. Our error channel is a pair hidden Markov model of the kind used for sequence alignment \citep{durbin1998}. The closest task to Chinese braille without tones is the pinyin input method, where a Chinese LLM chooses characters for a string of syllables \citep{tan2022pinyin}; braille adds its own segmentation, abbreviations and damage. What is new here is the setting: the prior is a frozen general-purpose LLM, the channel covers contractions and dot-level errors, and the comparison is against fine-tuning the same LLM on the same data.
+
+\paragraph{New vocabularies for pretrained models.} Our negative result on braille tokens builds on work that gives a pretrained model a new vocabulary. New embeddings can start at the mean of the old ones \citep{hewitt2021} or be the only weights trained \citep{artetxe2020}. They can be initialized from aligned units in a language the model knows \citep{minixhofer2022wechsel,remy2024transtokenization} or predicted by a hypernetwork \citep{minixhofer2024zett}. Byte-level models drop the vocabulary altogether \citep{xue2022byt5,pagnoni2025blt}. Braille is a clean test of these ideas, because every braille unit has an exact print counterpart, so the best possible aligned initialization is available. Even so, the trained tokens stay below a pipeline that translates braille to print first.
+
+%======================================================================
+\section{Method}
+\label{sec:method}
+
+\subsection{The reader}
+\label{sec:nc}
+The reader turns braille cells into print text that any unmodified model can take (Figure~\ref{fig:arch}). It corrects errors on the braille side, against the observed cells, before it commits to print. A character-level reader proposes the 16 most likely spellings of each braille word. Each candidate $y$ for observed cells $b$ is scored by
+\begin{align*}
+s(y) ={}& \alpha\log P_{\mathrm{read}}(y\mid b) \\
+ &+ \beta\log\textstyle\sum_{c}P(b\mid c)\,P(c\mid y) \\
+ &+ \gamma\log P_{\mathrm{cell}}(\mathbf{c}) + \delta\log P_{\mathrm{LM}}(\mathbf{y}),
+\end{align*}
+where $P(c\mid y)$ translates print to its intended braille, $P(b\mid c)$ is a braille error channel (cell deletions, substitutions and insertions), $P_{\mathrm{cell}}$ is a small language model over braille cells that never sees print (the \emph{braille prior}), and $P_{\mathrm{LM}}$ is any LLM's probability of the whole text with that candidate in place (the \emph{print prior}). Words are decoded jointly by re-picking every word given the others' current picks, up to four rounds. All weights are tuned on dev sentences.
+
+The four terms answer different questions. The reader score says what the cells look like. The channel says which intended braille could have been damaged into the observed cells. The braille prior says whether that intended braille is well-formed braille. The print prior says whether the resulting sentence is something a person would write. Only the last uses an LLM, and the LLM is frozen: it scores text and is never trained. Decoding takes 1 to 4 seconds per question on one H200.
+
+\paragraph{Chinese.} Braille words rarely align with Chinese words (548 of 3,000 dev sentences), so for Chinese the reader decodes whole sentences. It proposes 16 candidate sentences and scores each with a tone channel (how likely the observed braille is that candidate's full-tone braille with tone cells deleted), the braille prior and the print prior.
+
+\paragraph{Routing clean braille to rules.} Clean braille should go to back-translation, and a detector with no LLM sends it there. For each question we measure how often the reader's top reading disagrees with the back-translation; in Grade~2 this is combined with two further signals. The threshold is fit on dev. We call the reader with this detector in front the \emph{gated} system and report it separately.
+
+%======================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\paragraph{Evaluation.} We follow BrailleBench \citep{zhang2026braillebench} and use its released records, prompts and answer extraction: GSM8K test (1,319 items, Math-Verify on the last \texttt{\textbackslash boxed\{\}}) and CommonsenseQA dev (1,221 items). Instructions stay in print and only the question and choices are braille. Our liblouis build reproduces the released braille for all 5,078 questions. Decoding is greedy with 8,192 new tokens with thinking off and 32,768 with thinking on; BrailleBench used 1,024, which truncates most thinking-mode answers.
+
+\paragraph{Scoring.} CommonsenseQA is scored by the choice the response selects, whether given as a letter or as text; BrailleBench's exact match gives zero to most correct letter answers (Appendix~\ref{app:prompts}).
+
+\paragraph{Noise.} Braille-input and pipeline conditions see the same corrupted cells, with a fixed seed per item. Dot flips change one random dot in a share $p \in \{2, 5, 10\}\%$ of non-blank cells, never erasing a cell. At 10\% we add two further profiles: writing errors, and an OCR profile measured on the output of an optical braille recognizer.
+
+\paragraph{Systems compared.} (1) The stock model reading braille directly. (2) liblouis back-translation followed by the stock model (the \emph{pipeline}). (3) The pipeline with its text corrected before answering, either by a spell checker or by an LLM prompted to fix it; no model is trained for this. (4) The answering model fine-tuned to read braille: LoRA on the stock tokenizer, trained on clean or on noisy braille. (5) For Chinese, the released Vision-Braille models. Our reader feeds the stock model unless we say otherwise.
+
+\paragraph{Models.} Qwen3 1.7B (\texttt{Qwen/Qwen3-1.7B}) is the main model; Llama 3.1 8B Instruct is the second. Qwen3 is trained and evaluated with thinking off. With thinking on and BrailleBench's 1,024-token limit our harness reproduces its numbers within 3 points (Table~\ref{tab:phaseA}), but 64\% of print GSM8K answers hit the limit; with 32,768 tokens thinking raises print GSM8K from 82.8 to 90.3 and leaves braille near zero.
+
+\paragraph{Training data.} 284,241 print segments from training splits only: WikiText-103 (148k sentences), Dolly 15k (56k), Project Gutenberg fiction (37k), GSM8K train answers by sentence (27k) and questions (7k), and CommonsenseQA train questions (10k). Each is translated with liblouis 3.32.0 (\texttt{en-ueb-g1.ctb}, \texttt{en-ueb-g2.ctb}) keeping position maps. None of the 2,540 GSM8K test and CommonsenseQA dev questions occurs in the data, exactly or after normalization. We drop the 1,460 segments in which liblouis writes untranslatable characters as 8-dot cells. Every remaining segment has the same number of words in braille and print in both grades, so the word-level distillation loss uses all of them.
+
+\paragraph{Statistics.} Differences are reported with 95\% paired bootstrap intervals over test items. A \emph{condition} is one combination of task, grade, noise type and noise rate. We call two systems level when the interval of their difference contains zero. Print scores differ slightly between runs (GSM8K 82.4 to 83.0 for Qwen3 1.7B); each table and comparison uses the print score of its own run.
+
+%======================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Rules break at one damaged cell in fifty}
+\label{sec:r-rules}
+
+On clean braille the pipeline is as good as print: it scores 81.8 and 81.4 on GSM8K in the two grades against 82.8 for the same model reading print (Appendix~\ref{app:details}, Table~\ref{tab:phaseA}). Under dot noise it falls fast (Table~\ref{tab:phaseA-noise}). On GSM8K it loses about a quarter of its accuracy at 2\% flips, about half at 5\% and about three quarters at 10\%, in both grades and both models. Across all three noise types the loss at 2\% is 17 to 20 points (Table~\ref{tab:curve}, Appendix~\ref{app:noise}).
+
+The cause is in what liblouis returns. It recovers almost every clean question exactly and almost no noisy GSM8K question (Table~\ref{tab:pipe-input}, Appendix~\ref{app:noise}). Digits and indicators carry no redundancy, so one flipped dot changes a number, and the changed number is a valid number.
+
+Scale does not remove the problem. Qwen3-235B answering from liblouis output at 10\% noise loses about half its GSM8K accuracy (44 to 51 against 96.4 from print), as the small models do. Reading the braille directly is no alternative: the small models score under 5\% on GSM8K from Braille ASCII, and the 235B model, which solves 75\% to 79\% of clean Grade~1 GSM8K directly, falls to 48\% to 63\% in Grade~2 and 18\% to 39\% under 10\% dot flips.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lllcccc}
+\toprule
+& & & \multicolumn{4}{c}{Dot-flip rate} \\
+\cmidrule(lr){4-7}
+Data & Grade & Input & 0\% & 2\% & 5\% & 10\% \\
+\midrule
+\multirow{4}{*}{GSM8K} & \multirow{2}{*}{G1} & ASCII & 3.4 & 3.3 & 2.8 & 2.4 \\
+& & Pipeline & 81.8 & 61.9 & 41.8 & 21.3 \\
+& \multirow{2}{*}{G2} & ASCII & 1.4 & 1.4 & 1.4 & 2.0 \\
+& & Pipeline & 81.4 & 63.6 & 40.3 & 22.6 \\
+\midrule
+\multirow{4}{*}{CSQA} & \multirow{2}{*}{G1} & ASCII & 61.8 & 52.2 & 44.1 & 29.9 \\
+& & Pipeline & 68.1 & 59.5 & 47.8 & 36.0 \\
+& \multirow{2}{*}{G2} & ASCII & 21.5 & 18.2 & 15.3 & 11.4 \\
+& & Pipeline & 68.1 & 59.1 & 46.7 & 36.8 \\
+\bottomrule
+\end{tabular}
+\caption{Qwen3 1.7B (thinking off) under dot noise (\%). Unicode braille stays at 0 to 1\% throughout. Llama and Qwen with thinking in Appendix~\ref{app:noise}.}
+\label{tab:phaseA-noise}
+\end{table}
+
+\subsection{Correcting in braille recovers what correcting print cannot}
+\label{sec:r-correct}
+
+The reader recovers most of what noise costs the pipeline on CommonsenseQA and about half on GSM8K (Table~\ref{tab:nc}). With Qwen3 1.7B as both print prior and answering model, it wins back 58\% to 85\% of the pipeline's CommonsenseQA loss under 10\% noise and 39\% to 62\% of its GSM8K loss. With Llama 3.1 8B it wins back 62\% to 91\% and 46\% to 67\%. Three training seeds of the reader give the same picture (57\% to 85\% and 39\% to 61\%; accuracy varies by at most 1.2 points across seeds). The reader is above the pipeline in every one of the 24 noisy cells of the table, and the smallest lower bound of the paired intervals is +11.8 points.
+
+Correcting the print does not come close. A spell checker, or the answering model itself asked to fix the liblouis text before answering, wins back at most 18\% and 35\% of the CommonsenseQA loss and at most 2\% of the GSM8K loss. The reader leads both by 8 to 40 points in every noisy cell. The gap is widest on GSM8K because a wrong digit leaves nothing in the print to correct. The reader still has the cell, knows which cells are confused with which, and has a prior over what the sentence should say.
+
+The reader's lead holds at lighter noise and with a much larger answerer. It is 4.8 to 14.1 points above the pipeline at 2\% noise and 8.7 to 28.3 points above it at 5\%, across both grades, three noise types and both tasks, and every interval excludes zero (Table~\ref{tab:curve}). Qwen3-235B, answering from readings made with an 8B print prior, recovers 55\% to 87\% of its CommonsenseQA loss and 33\% to 56\% of its GSM8K loss, and it beats the same 235B model correcting the liblouis reading before answering in every noisy cell, by 3 to 19 points on CommonsenseQA and 14 to 30 on GSM8K.
+
+\begin{table*}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcccccc}
+\toprule
+& & \multicolumn{3}{c}{Grade~1} & \multicolumn{3}{c}{Grade~2} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Model & Input & Pipeline & Word reader & Noisy channel & Pipeline & Word reader & Noisy channel \\
+\midrule
+\multirow{3}{*}{Qwen3 1.7B} & 10\% flips & 36.0 / 21.2 & 57.7 / 56.0 & \textbf{63.6 / 59.5} & 36.8 / 22.9 & 56.4 / 53.6 & \textbf{62.7 / 59.9} \\
+& 10\% writing & 38.7 / 23.5 & 57.7 / 52.9 & \textbf{62.2 / 56.3} & 37.3 / 23.5 & 56.0 / 50.6 & \textbf{62.8 / 55.4} \\
+& 10\% OCR & 40.2 / 26.6 & 52.4 / 42.5 & \textbf{56.4 / 49.4} & 42.3 / 29.0 & 52.4 / 43.6 & \textbf{57.2 / 50.0} \\
+\midrule
+\multirow{3}{*}{Llama 3.1 8B} & 10\% flips & 40.0 / 24.2 & & \textbf{68.0 / 64.4} & 37.3 / 25.8 & & \textbf{65.9 / 64.4} \\
+& 10\% writing & 44.1 / 24.9 & & \textbf{67.2 / 61.9} & 41.9 / 28.3 & & \textbf{66.4 / 60.3} \\
+& 10\% OCR & 45.0 / 30.5 & & \textbf{64.0 / 56.6} & 44.1 / 31.4 & & \textbf{60.6 / 55.9} \\
+\bottomrule
+\end{tabular}
+\caption{CommonsenseQA / GSM8K accuracy (\%) when braille is read into print and the unmodified model answers; thinking off, 8,192 tokens. Print: 68.3 / 83.0 (Qwen3 1.7B), 70.8 / 84.5 (Llama 3.1 8B). Pipeline: liblouis back-translation. Word reader: a word-level reader whose 8 best spellings per word are rescored by the model. Noisy channel: Section~\ref{sec:nc}, with the answering model as print prior, joint decoding. Noise is simulated on the braille side: random dot flips, a writing profile, and an OCR profile measured on recognizer output.}
+\label{tab:nc}
+\end{table*}
+
+\subsection{Reading separates from answering}
+\label{sec:r-ft}
+
+The strongest alternative to a reader is to fine-tune the answering model on noisy braille. We train LoRA adapters on braille corrupted with the three test noise profiles at rates drawn uniformly from 0 to 15\%, with three seeds. Fine-tuning changes two things at once. The model learns to read braille, and it also learns the tasks, because its training text includes the training questions of both. On print, where no braille is read, the fine-tuned model answers better than the stock model: 89.0 and 86.5 against 83.0 on GSM8K (Grade~1 and Grade~2 adapters) and 75.0 and 75.8 against 68.3 on CommonsenseQA.
+
+So we hold the answerer fixed. The fine-tuned model answers either from the braille, which it was trained to read, or from our reader's print (Table~\ref{tab:rva-counts}; all conditions in Table~\ref{tab:rva}, Appendix~\ref{app:noise}). From the reader's print it scores higher in 32 of 40 conditions and is level in the other 8. It is higher in all 24 conditions at 5\% and 10\% noise, by 1.7 to 16.5 points, in 7 of 12 at 2\%, and in 1 of 4 on clean braille. A model trained to read noisy braille reads it less well than a reader placed in front of it.
+
+The reader and the fine-tuned answerer combine. Together they are the most accurate system we measured at every nonzero noise rate, 2.9 to 11.7 points above the reader followed by the stock model in all 40 conditions.
+
+When whole systems are compared, the reader with the stock model against the fine-tuned model reading braille, the answering gain and the reading gain pull in opposite directions (Table~\ref{tab:rva-counts}). At 10\% noise the reading gain is larger: the reader with the stock model is ahead in 6 of 12 conditions, level in 5 and behind in 1, and on GSM8K it leads under dot flips and writing noise in both grades by 5.0 to 12.7 points. At 2\% noise the answering gain is larger and the fine-tuned model is ahead in 7 of 12 conditions, by 3.4 to 7.4 points. At 5\% it is ahead in 4, level in 6 and behind in 2. Appendix~\ref{app:details} gives every interval, and shows that a wider candidate list of 64 turns the one loss at 10\% into a smaller one.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+Noise rate & Conditions & Same answerer & Whole systems \\
+\midrule
+0\% & 4 & 1 / 3 / 0 & \\
+2\% & 12 & 7 / 5 / 0 & 0 / 5 / 7 \\
+5\% & 12 & 12 / 0 / 0 & 2 / 6 / 4 \\
+10\% & 12 & 12 / 0 / 0 & 6 / 5 / 1 \\
+\bottomrule
+\end{tabular}
+\caption{The reader against fine-tuned reading: conditions in which the reader is ahead / level / behind, by 95\% paired intervals. \emph{Same answerer}: the fine-tuned model answers from the reader's print or from the braille. \emph{Whole systems}: the reader with the stock model against the fine-tuned model reading braille (gated system and one reader seed at 2\% and 5\%; three reader seeds at 10\%).}
+\label{tab:rva-counts}
+\end{table}
+
+\subsection{The print prior does the work}
+\label{sec:r-prior}
+
+The correction comes from the priors, and the print prior carries most of it (Table~\ref{tab:ablation}, Appendix~\ref{app:noise}). With no prior, the reader's top candidate scores 34.0 to 47.8 on GSM8K under 10\% noise. Adding the error channel alone does not help; it is 0 to 4.9 points lower. Knowing which cells are confused with which is not enough to say which reading was meant.
+
+Adding the braille prior, with no LLM anywhere in the reader, wins back 51\% to 80\% of the full reader's gain over the bare reader on GSM8K and 38\% to 54\% on CommonsenseQA, and decodes 3 to 4.5 times faster. This LLM-free reader is 7 to 35 points above the pipeline in every noisy cell. On GSM8K it beats the fine-tuned model under dot flips (+5.5 [3.0, 8.0] and +7.5 [5.1, 10.0]) and under Grade~2 writing noise (+4.5 [2.0, 6.9]).
+
+The LLM's print prior alone matches the full reader in every cell (differences of $-0.7$ to $+0.6$ points, none significant). Once the LLM is present the braille prior adds nothing measurable on question answering. On dev words it added 1.2 points of word accuracy (92.0 with the braille prior alone, 93.2 with the LLM alone, 94.4 with both, 81.9 with neither). Chinese shows the same dependence on print: the tone channel and the print prior help only together (4.4 to 2.9\% character error), and the braille prior adds nothing there.
+
+\subsection{Chinese braille without tone marks}
+\label{sec:r-chinese}
+
+The same design reads Chinese braille, where the difficulty is ambiguity and not damage (Table~\ref{tab:chinese}). We use the Vision-Braille sentence corpora \citep{wu2024visionbraille} (505,866 training and 2,000 test sentences) with 10\% of tones kept, as in their setup, or none. With 16 candidates and Qwen3 1.7B as print prior the reader reaches 2.9\% character error (95\% interval 2.5 to 3.3), against 25.6\% (24.9 to 26.3) for the best released Vision-Braille model. liblouis cannot parse syllables without a tone cell, and even with every tone it writes one fixed character per syllable (68\% character error).
+
+Fine-tuning the LLM on the same corpus is a much stronger baseline than the released models, and the reader still makes fewer errors. With 64 candidates, the number dev selects, it averages 2.57\% character error over three seeds with the 1.7B prior, 41\% fewer errors than the fine-tuned 1.7B model (4.35\%; difference 1.78 [1.40, 2.09]). With the 8B prior it averages 2.52\% against 2.90\% for the fine-tuned 8B model, and the two are level (0.38 [$-0.04$, 0.73]). The reader gets 66.8\% of sentences exactly right at 8B against 57.8\%. On braille with every tone written, which neither system saw in training, the reader leads at both sizes (1.51 against 3.77\% and 1.44 against 2.38\%).
+
+Candidates limit the reader more than the prior does. The correct sentence is among 16 candidates for 73.6\% of test sentences, 77.1\% with 32 and 80.2\% with 64, and the 1.7B prior with 64 candidates beats the 8B prior with 16. Appendix~\ref{app:details} gives the remaining comparisons.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcc}
+\toprule
+Method & BLEU & CER \\
+\midrule
+liblouis (zhcn-g1) & 0.8 & 227.8 \\
+liblouis + Qwen3 1.7B rewrite & 0.9 & 232.2 \\
+Vision-Braille v1 (mT5-small) & 59.8 & 25.6 \\
+Vision-Braille v2 (Qwen3 8B) & 68.1 & 33.6 \\
+LoRA, Qwen3 1.7B (3 seeds) & 92.1 & 4.4 \\
+LoRA, Qwen3 8B (3 seeds) & 94.4 & 2.9 \\
+Ours, top reading & 91.7 & 4.4 \\
+Ours, 1.7B prior, $k{=}16$ & 94.8 & 2.9 \\
+Ours, 8B prior, $k{=}16$ & 94.9 & 2.8 \\
+Ours, 1.7B prior, $k{=}64$ (3 seeds) & & 2.6 \\
+Ours, 8B prior, $k{=}64$ (3 seeds) & & \textbf{2.5} \\
+\bottomrule
+\end{tabular}
+\caption{Chinese braille to characters with 10\% of tones kept, 2,000 test sentences (BLEU-4, CER \%). Ours is the noisy-channel reader with $k$ candidate sentences; LoRA is fine-tuning on the stock tokenizer. Released Vision-Braille models run on the same sentences; their reported 83.3 BLEU is on an unreleased passage-level set. LoRA rows are three-seed means for CER (standard deviation 0.04) and seed 0 for BLEU; the 64-candidate rows are three-seed means (standard deviation 0.10 and 0.16); the other rows have one seed.}
+\label{tab:chinese}
+\end{table}
+
+\subsection{Human braille and photographs}
+\label{sec:r-real}
+
+Braille produced by people behaves like the simulated braille. The National Library Service publishes its \emph{Braille Book Review} both as Grade~2 braille from its own production and as print; five 2025 issues give 548 aligned paragraphs (73,801 words) whose braille differs from liblouis output in 3.3\% of words. Clean, liblouis reads them slightly better than the reader (97.45 against 97.23\% word accuracy). With 10\% simulated OCR noise the reader leads by 19.9 points [19.5, 20.2] (88.9 against 69.0\%).
+
+On real photographs read by an optical braille recognizer, the reader reads 37.1\% of label words against 21.2\% for liblouis (Grade~1, 351 images; +16.0 [13.0, 19.0] points). A small LLM asked to correct the liblouis reading does about as well as the reader on these short labels (35.2 to 35.9\%). Photographs are also where free rewriting by a large model helps most, because on heavily damaged labels the correct word is often missing from the reader's candidates. Qwen3-235B correcting the liblouis reading reaches 47.9\% in Grade~1 and 40.4\% in Grade~2, above the reader alone. The two stages add: the same 235B model starting from the reader's output reaches 52.0 to 54.3\% in Grade~1 and 49.3 to 52.1\% in Grade~2, a gain of 4.0 to 6.3 and 8.4 to 11.2 points over starting from liblouis. The best photograph reader is our reader followed by a large LLM. Half the photographs have 50\% or more of their cells wrong, and no method reads more than 8\% of the words on those. Appendix~\ref{app:details} has the full breakdown.
+
+\subsection{Clean braille goes to rules}
+\label{sec:r-gate}
+
+The reader is built for damaged braille, and on clean braille its priors rewrite a few correct numbers, which costs up to 2.3 points on GSM8K. The gate removes that cost. The gated system matches the pipeline on clean braille (GSM8K 81.4 against 81.5 in Grade~1, 80.9 against 80.7 in Grade~2) and keeps the reader's accuracy at 10\% noise in 11 of 12 cells; the exception is a loss of 0.5 points.
+
+The gate pays in Grade~1. At 2\% noise it sends 4\% to 21\% of damaged Grade~1 questions to rules, which costs at most 0.9 points against 2.2 gained on clean GSM8K. In Grade~2 it sends 13\% to 34\%, which costs 0.7 to 1.9 points in five of six cells against 0.9 gained on clean GSM8K, so in Grade~2 the reader is better used without it (Table~\ref{tab:curve}; details in Appendix~\ref{app:details}).
+
+\paragraph{Braille tokens.} We also tried the opposite design, feeding braille to a frozen model through a new braille tokenizer and input embeddings. It works on clean braille and is not needed: back-translation does better with no training, and under noise the tokens trail the reader (Appendix~\ref{app:tokens}).
+
+%======================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Translation is where the information is lost.} Back-translation decides each cell on its own and throws the braille away. Anything that corrects the text afterwards sees only print, and print produced from damaged braille is often fluent and wrong: a different number, or a different word. The reader keeps the cells, knows which confusions the channel makes, and uses the priors to choose among the readings the cells allow. This is why its largest gains are on GSM8K, where digits carry no redundancy and neither a spell checker nor an LLM reading the garbled print can tell which digit was meant.
+
+\paragraph{Reading belongs outside the model.} Fine-tuning looks like the natural way to give a model a new script. Our results say the reading part of that is better done outside the model. The fine-tuned model reads noisy braille worse than the reader does, and what fine-tuning adds is task skill, which it keeps when the reader is placed in front of it. A fine-tuned adapter also belongs to one model and changes it. The reader's output is print, which serves any answering model, including one that is fine-tuned, far larger, or released after the reader was built.
+
+\paragraph{What a language model contributes to reading.} The LLM never sees a braille cell. It contributes its sense of which sentence a person would have written, and the ablation shows that this, not the error model, is what turns candidate readings into correct ones. The braille prior does the same job more weakly and 3 to 4.5 times faster, which makes an LLM-free reader practical where speed matters.
+
+\paragraph{Candidates are the limit.} The reader can only choose among its candidates. On Chinese the correct sentence is among 16 candidates for 74\% of test sentences and among 64 for 80\%, and widening the list helped more than a larger prior. On damaged photographs the correct word is often missing, which is where a large LLM that rewrites freely adds most. Better candidate generation is the clearest route to further gains.
+
+\FloatBarrier
+\section*{Limitations}
+
+\paragraph{Clean and lightly damaged braille.} On clean English braille back-translation is the right tool. The gate routes to it in Grade~1; in Grade~2 it sends 13\% to 34\% of questions with 2\% noise to rules and loses more there than it gains on clean braille. On clean braille and at 2\% noise the reader and a fine-tuned model's own reading are level in 8 of 16 conditions.
+
+\paragraph{Photographs.} Half the photographs have so many cell errors that no method reads more than 8\% of their words, and the reader alone reads fewer words than a 235B model prompted to correct the back-translation. The photograph set is short labels from one recognizer.
+
+\paragraph{Noise is mostly simulated.} The question-answering results use simulated dot flips, a writing profile and an OCR profile measured on recognizer output. Evidence on real errors is limited to the photographs. Clean test braille comes from liblouis except for the 548 human-transcribed paragraphs of Section~\ref{sec:res-nc} and the rulebook examples of Appendix~\ref{app:human}.
+
+\paragraph{Models and seeds.} The reader is tested with four print priors and three answering models from two families. The English noise-trained and the Chinese fine-tuning baselines have three training seeds; the other fine-tuning baselines have one. The Chinese reader has three training seeds at 64 candidates and varies more across seeds than the fine-tuned model (standard deviation up to 0.16 CER against 0.04). The English reader has three seeds for the Qwen3 1.7B comparisons at 16 candidates, clean and noisy, where its spread (at most 1.3 points) matches the fine-tuned model's. The Llama rows, the 64-candidate English runs, photographs and the 16-candidate Chinese setting use one reader seed, so those intervals do not cover its seed variation.
+
+\paragraph{Readers of braille.} No braille readers or transcribers took part in this work, and we make no claim about benefit to blind readers.
+
+\paragraph{Safety.} Braille input is an encoding that safety training may not cover. We measure refusal on braille prompts in Appendix~\ref{app:refusal}.
+
+
+% Custom bibliography entries only
+\bibliography{custom}
+
+\appendix
+
+\section{Detailed results}
+\label{app:details}
+This appendix gives the full account behind Section~\ref{sec:results}: every comparison, interval and seed count. It calls the full reader the \emph{decoder}.
+
+\subsection{Stock models and the rule-based pipeline}
+\label{sec:res-baselines}
+
+Stock models cannot do arithmetic from braille, and the rule-based pipeline recovers almost all of it on clean input (Table~\ref{tab:phaseA}). On GSM8K each of these small models scores under 5\% from Braille ASCII and under 2\% from Unicode braille, against 83\% to 90\% in print. Room to think does not help: with 32,768 thinking tokens Qwen reaches 90.3 in print and 4.5 in Grade~1. The pipeline closes at least 98\% of the GSM8K gap and at least 94\% of the CommonsenseQA gap in every model and grade, and its remaining distance to print comes from BrailleBench's preprocessing, not from liblouis.
+
+CommonsenseQA separates reading from reasoning. Grade~1 Braille ASCII reaches 90\% to 97\% of print accuracy (Qwen with thinking: 72.7 against 74.6), so the models read uncontracted words well. Grade~2 falls to 21\% to 24\%, near the 20\% of chance, so contractions are where reading fails. Unicode braille gives 0 everywhere, because the models repeat cells until the token limit. The Grade~1 GSM8K failure is therefore more likely about numbers, which Grade~1 writes as a numeric indicator followed by the letters a to j, than about words.
+
+\begin{table*}[h]
+\centering\small
+\begin{tabular}{llcccccc}
+\toprule
+& & \multicolumn{3}{c}{GSM8K} & \multicolumn{3}{c}{CommonsenseQA} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Model & Input & Print & G1 & G2 & Print & G1 & G2 \\
+\midrule
+\multicolumn{8}{l}{\emph{BrailleBench setting: thinking on, 1,024 tokens, exact-match CommonsenseQA}} \\
+\multirow{2}{*}{Qwen3 1.7B}
+& BrailleBench reported (ASCII) & 69.4 & 2.4 & 1.4 & 37.4 & 9.6 & 1.5 \\
+& Ours (ASCII) & 69.5 & 1.4 & 1.8 & 34.5 & 9.2 & 1.4 \\
+Llama 3.1 8B & BrailleBench reported (ASCII) & 83.9 & 4.6 & 1.4 & 43.4 & 0.2 & 0.5 \\
+\midrule
+\multicolumn{8}{l}{\emph{Our setting: 8,192 tokens (thinking off) or 32,768 (thinking on), choice-scored CommonsenseQA}} \\
+\multirow{4}{*}{\shortstack[l]{Qwen3 1.7B\\thinking off}}
+& Braille ASCII & 82.8 & 3.4 & 1.4 & 68.3 & 61.8 & 21.5 \\
+& Unicode braille & & 0.5 & 0.5 & & 0.0 & 0.0 \\
+& Pipeline (liblouis + model) & & 81.8 & 81.4 & & 68.1 & 68.1 \\
+& Print, preprocessed text$^\dagger$ & 81.6 & & & 68.1 & & \\
+\midrule
+\multirow{4}{*}{\shortstack[l]{Qwen3 1.7B\\thinking on}}
+& Braille ASCII & 90.3 & 4.5 & 1.7 & 74.6 & 72.7 & 23.8 \\
+& Unicode braille & & 0.4 & 0.5 & & 0.0 & 0.0 \\
+& Pipeline (liblouis + model) & & 90.1 & 89.3 & & 74.5 & 74.5 \\
+& Print, preprocessed text$^\dagger$ & 90.5 & & & 74.5 & & \\
+\midrule
+\multirow{4}{*}{Llama 3.1 8B}
+& Braille ASCII & 84.5 & 4.6 & 1.5 & 70.8 & 63.9 & 21.3 \\
+& Unicode braille & & 1.4 & 1.3 & & 0.0 & 0.0 \\
+& Pipeline (liblouis + model) & & 84.8 & 84.4 & & 70.9 & 70.8 \\
+& Print, preprocessed text$^\dagger$ & 84.6 & & & 70.9 & & \\
+\bottomrule
+\end{tabular}
+\caption{Stock models on clean input (\%). BrailleBench rows are copied from \citet{zhang2026braillebench}; our harness reproduces them in their setting. In our setting, CommonsenseQA counts an answer given as a choice letter as that choice (Section~\ref{sec:setup}); under exact match, BrailleBench's Llama print score of 43.4 reflects letter answers, not wrong ones. $^\dagger$BrailleBench renders braille from preprocessed text that strips paired \texttt{\$} signs (171 of 1,319 GSM8K questions); this row asks the print prompt on that same text.}
+\label{tab:phaseA}
+\end{table*}
+
+
+Dot noise is where the pipeline breaks (Table~\ref{tab:phaseA-noise}). On GSM8K it loses about a quarter of its accuracy at 2\% flips, about half at 5\% and about three quarters at 10\%, in both grades and both models. CommonsenseQA degrades more slowly, and at 10\% flips the stock model reading noisy Grade~1 ASCII directly is within 6 points of the pipeline (29.9 against 36.0). This is the room a learned front end has to work with.
+
+\paragraph{Why the pipeline degrades.} Table~\ref{tab:pipe-input} (Appendix~\ref{app:noise}) shows that liblouis recovers almost every clean question exactly but almost no noisy GSM8K question: digits and indicators carry no redundancy, so one flipped dot changes a number.
+
+\subsection{Noisy braille: correcting before translating}
+\label{sec:res-nc}
+
+Reading braille into print with the noisy-channel reader of Section~\ref{sec:method} (the \emph{decoder} in what follows) recovers most of what noise costs the pipeline on CommonsenseQA and about half on GSM8K (Table~\ref{tab:nc}). With Qwen3 1.7B as both print prior and answering model, it wins back 58\% to 85\% of the pipeline's CommonsenseQA loss under 10\% noise and 39\% to 62\% of its GSM8K loss; with Llama 3.1 8B, 62\% to 91\% and 46\% to 67\%. The table shows one training seed of the reader; averaged over three seeds the Qwen ranges are 57\% to 85\% and 39\% to 61\%, and accuracy varies by at most 1.2 points across seeds. It beats a word reader whose candidates are rescored by the model on every noisy input, by up to 16\% relative on GSM8K under OCR-style noise. Correcting the pipeline's output does not reproduce these gains. A spell checker or the answering model itself, asked to fix the liblouis text before answering, wins back at most 18\% and 35\% of the CommonsenseQA loss and at most 2\% of the GSM8K loss, since neither can recover garbled numbers; the decoder leads both by 8 to 40 points in every noisy cell. All of these gains hold under 95\% paired bootstrap intervals: over the pipeline the smallest lower bound across the 24 noisy cells is +11.8 points, and over the word reader +1.1 across 12. With thinking on (32,768 tokens), Qwen3 1.7B scores higher everywhere but the recovered share barely moves (60\% to 90\% on CommonsenseQA and 38\% to 63\% on GSM8K): reasoning does not repair the decoder's remaining misreadings.
+
+\paragraph{Lighter noise.} Rules fail early. At 2\% noise, about one damaged cell in fifty, the pipeline already loses 17 to 20 GSM8K points (Table~\ref{tab:curve}, Appendix~\ref{app:noise}). The decoder is 4.8 to 14.1 points above the pipeline at 2\% noise and 8.7 to 28.3 points above it at 5\%, across both grades, three noise types and both tasks, and every interval excludes zero.
+
+\paragraph{Routing clean braille to rules.} Clean braille should go to back-translation, and a simple detector sends it there. For each question we measure how often the reader's top reading disagrees with the back-translation (in Grade~2, combined with two further signals); no LLM is involved, and the threshold is fit on dev. With this gate the system matches the pipeline on clean braille (GSM8K 81.4 against 81.5 in Grade~1, 80.9 against 80.7 in Grade~2), where the decoder alone is up to 2.3 points lower, and it keeps the decoder's accuracy at 10\% noise in 11 of 12 cells; the exception is a loss of 0.5 points. The gate pays in Grade~1 and not in Grade~2 (Table~\ref{tab:curve}, Appendix~\ref{app:noise}). At 10\% noise it sends at most 1.1\% of damaged questions to rules and at 5\% at most 7.3\%, and the gated system is below the decoder in one of 12 cells at 5\% (by 0.8 points). At 2\% noise it sends 4\% to 21\% of damaged Grade~1 questions to rules, which costs at most 0.9 points (significant in one of six cells) against 2.2 points gained on clean GSM8K. In Grade~2 it sends 13\% to 34\%, which costs 0.7 to 1.9 points in five of six cells against 0.9 gained on clean GSM8K, so in Grade~2 the decoder is better used without the gate. Looser thresholds on dev trade missed damage for false alarms on clean braille and remove neither.
+
+\paragraph{Which prior does the work.} The priors carry the correction, and the print prior carries most of it (Table~\ref{tab:ablation}, Appendix~\ref{app:noise}). With no prior, the reader's top candidate scores 34.0 to 47.8 on GSM8K under 10\% noise, and adding the error channel alone does not help (0 to 4.9 points lower). Adding the braille prior, with no LLM anywhere in the reader, wins back 51\% to 80\% of the full decoder's gain over the bare reader on GSM8K and 38\% to 54\% on CommonsenseQA, and decodes 3 to 4.5 times faster. This LLM-free reader is 7 to 35 points above the pipeline in every noisy cell, and on GSM8K it beats the fine-tuned model under dot flips (+5.5 [3.0, 8.0] and +7.5 [5.1, 10.0]) and under Grade~2 writing noise (+4.5 [2.0, 6.9]). The LLM's print prior alone matches the full decoder in every cell (differences of $-0.7$ to $+0.6$ points, none significant). Once the LLM is present the braille prior adds nothing measurable on question answering, although on dev words it added 1.2 points of word accuracy (92.0 with the braille prior alone, 93.2 with the LLM alone, 94.4 with both, 81.9 with neither).
+
+On human-produced braille the picture holds. The National Library Service publishes its \emph{Braille Book Review} both as Grade~2 braille from its own production and as print; five 2025 issues give 548 aligned paragraphs (73,801 words) whose braille differs from liblouis output in 3.3\% of words. Clean, liblouis reads them slightly better than the decoder (97.45 against 97.23\% word accuracy, difference $-0.23$ [$-0.39$, $-0.10$]); with 10\% simulated OCR noise the decoder leads by 19.9 points [19.5, 20.2] (88.9 against 69.0\%). On real photographs read by an optical braille recognizer, the decoder reads 37.1\% of label words against 27.8\% for the word reader and 21.2\% for liblouis (Grade~1, 351 images; paired gains +9.4 [6.8, 12.1] and +16.0 [13.0, 19.0] points). On these short labels, however, asking an LLM to correct the liblouis reading does about as well (35.2 to 35.9\%; paired difference +0.8 to +1.9 points, intervals include zero), so on photographs the decoder's advantage is over rule-based reading and spell checking, not over LLM post-correction. The gain is largest where 10\% to 25\% of the recognized cells are wrong (70.2 against 54.0 and 40.4). Half the photographs have 50\% or more cell errors, where no method reads more than 8\% of words. A much larger model prompted the same way does better: Qwen3-235B correcting the liblouis reading reaches 47.9\% in Grade~1 and 40.4\% in Grade~2. Giving our decoder the same 235B model as its print prior does not close the gap (37.3 and 36.8\%; Grade~1 difference $-10.6$ [$-14.7$, $-6.4$], Grade~2 not significant), and memorized labels do not explain it: none of the 85 labels long enough to test is completed from memory, and the corrector's lead is largest on them. The two are complementary. The same 235B model starting from our decoder's reading instead of the liblouis reading reaches 52.0 to 54.3\% in Grade~1 and 49.3 to 52.1\% in Grade~2 across three print priors, a paired gain of 4.0 to 6.3 and 8.4 to 11.2 points over its correction of the liblouis reading in the same run (48.0 and 40.9\%; every 95\% interval excludes zero), so the best photograph reader is the decoder followed by a large LLM that corrects its reading. Word boundaries explain under half of what the decoder alone misses: with reference boundaries it reads 41.5 and 39.6\%, and the best of its 16 candidates per word would read 45.5 and 46.8\%, so on heavily damaged labels the correct word is often not among the candidates. On question answering under simulated noise the order reverses, as the next paragraph shows.
+
+\paragraph{A frontier-scale answerer.} Scale does not remove the problem. Qwen3-235B answering from liblouis output at 10\% noise loses about half its GSM8K accuracy (44 to 51 against 96.4 from print), as the small models do. Answering from our decoder's readings, made with an 8B print prior, it recovers 55\% to 87\% of the CommonsenseQA loss and 33\% to 56\% of the GSM8K loss, and it beats the same 235B model correcting the liblouis reading before answering in every noisy cell, by 3 to 19 points on CommonsenseQA and 14 to 30 on GSM8K. Reading braille directly, the 235B model solves 75\% to 79\% of clean Grade~1 GSM8K, unlike the small models, but only 48\% to 63\% in Grade~2 and 18\% to 39\% under 10\% dot flips.
+
+\paragraph{Fine-tuning on noisy braille.} We first compare whole systems: the decoder feeding the stock model against the answering model fine-tuned to read noisy braille. The comparison with the answerer held fixed follows in the next paragraph. We train a plain LoRA on the stock tokenizer (the same recipe as on clean braille, Appendix~\ref{sec:res-ablations}) on braille corrupted with the three test noise profiles at rates drawn uniformly from 0 to 15\% and compare it with the noisy-channel decoder feeding the unmodified model (Table~\ref{tab:nc}), which trains no LLM weights. We train it with three seeds and compare the decoder with the seed average; fine-tuned accuracy varies by at most 1.7 points (standard deviation) across seeds. We also retrain the decoder's reader, translator and priors with three seeds; its accuracy varies by at most 1.2 points across seeds. On GSM8K at 10\% noise the seed-averaged decoder leads the seed-averaged fine-tuned model under dot flips and writing noise in both grades, by 5.0 to 12.7 points (paired 95\% intervals exclude zero; 59.1 against 51.1 and 59.9 against 47.3 under flips), and the two tie under OCR noise ($-1.7$ [$-3.9$, 0.6] and $+1.5$ [$-0.5$, 3.6]). Every single reader seed gives the same verdict in every cell. On CommonsenseQA, also with three reader seeds, the decoder leads in Grade~2 under flips and writing noise (+5.5 [2.7, 8.2] and +4.6 [1.9, 7.4]), the fine-tuned model leads in Grade~1 under OCR noise (8.0 [5.4, 10.7]), and the other three cells are ties. Over the 12 noisy conditions the decoder is ahead in 6, level in 5 and behind in 1. The decoder's standing against fine-tuning improves with the noise rate (Table~\ref{tab:curve}; one reader seed, gated system). At 2\% noise the fine-tuned model leads in 7 of 12 conditions, by 3.4 to 7.4 points, and the other 5 are ties; all six Grade~1 conditions are among the 7. At 5\% it leads in 4, by 4.3 to 8.3 points, 6 are ties, and our system leads in 2 (Grade~2 GSM8K under flips, +4.1 [1.8, 6.4], and writing noise, +3.4 [1.2, 5.7]). The fine-tuned model saw the test noise types in training, while the decoder's error channel is fit on dev. A wider candidate list narrows the decoder's weak spot. Dev selects 64 candidates per word over 16, and under OCR noise 64 candidates add 2.5 and 3.6 points on GSM8K and 4.1 and 3.1 on CommonsenseQA (Grade~1 and Grade~2; all intervals exclude zero). On GSM8K the decoder then leads the seed-averaged fine-tuned model in Grade~2 under OCR noise (53.8 against 48.5; +5.2 [3.0, 7.5]) and ties it in Grade~1 (51.6 against 50.8); on CommonsenseQA the fine-tuned model's Grade~1 lead under OCR noise halves to 4.4 points [1.7, 7.2] and Grade~2 stays a tie. We reran only the OCR condition at 64 candidates, and it quadruples decoding time.
+
+\paragraph{Reading versus answering.} The fine-tuned model's lead at light noise is an answering gain, not a reading gain. Its training text includes the training questions of both tasks, and on print it answers better than the stock model: 89.0 and 86.5 against 83.0 on GSM8K (Grade~1 and Grade~2 adapters) and 75.0 and 75.8 against 68.3 on CommonsenseQA. We therefore hold the answerer fixed. The fine-tuned model answers either from the braille, which it was trained to read, or from our decoder's print (Table~\ref{tab:rva}, Appendix~\ref{app:noise}). From the decoder's print it scores higher in 32 of 40 conditions and the other 8 are ties: all 24 conditions at 5\% and 10\% noise, by 1.7 to 16.5 points, 7 of 12 at 2\%, and 1 of 4 on clean braille. The decoder followed by the fine-tuned answerer is the most accurate system we measured at every nonzero noise rate, 2.9 to 11.7 points above the decoder followed by the stock model in all 40 conditions. This comparison uses one reader seed and three fine-tuning seeds.
+
+
+\subsection{Chinese braille with dropped tones}
+\label{sec:res-chinese}
+
+On Chinese braille, where writers drop most tone marks, the reader beats the released models by a wide margin, beats fine-tuning the LLM on the same data at 1.7B, and is level with it at 8B (Table~\ref{tab:chinese}). We use the Vision-Braille sentence corpora \citep{wu2024visionbraille} (505,866 training and 2,000 test sentences) with 10\% of tones kept, as in their setup, or none. Braille words rarely align with Chinese words (548 of 3,000 dev sentences), so the noisy-channel reader of Section~\ref{sec:nc} decodes whole sentences: a reader proposes 16 candidates, each scored with a tone channel (how likely the observed braille is that candidate's full-tone braille with tone cells deleted), the braille prior, and Qwen3 1.7B as print prior. It reaches 2.9\% CER (95\% interval 2.5 to 3.3) against 25.6\% (24.9 to 26.3) for the best released Vision-Braille model. liblouis cannot parse syllables without a tone cell and, even with every tone, writes one fixed character per syllable (68\% CER). The tone channel and the print prior help only together (4.4 to 2.9\% CER); the braille prior adds nothing here, since without cell noise it can only judge tones. Only 0.3\% of test sentences overlap a training sentence by more than 90\% of their 8-character n-grams.
+
+\paragraph{Fine-tuning on the same data.} The released models are weak baselines, so we also fine-tune the LLM itself: LoRA on the stock tokenizer reading Braille ASCII, trained on the same corpus for 12,000 steps, until dev error is flat. With 16 candidates our reader makes a third fewer errors than the fine-tuned model at 1.7B (2.87 against 4.35\% CER; paired difference 1.48 [1.10, 1.80]) and ties it at 8B with the same 8B model as print prior (2.80 against 2.90\%; difference 0.10 [$-0.32$, 0.45]). The fine-tuned numbers are means of three training seeds, which agree to 0.04 CER at both sizes. The reader is limited by its candidates, not its prior: the correct sentence is among 16 candidates for 73.6\% of test sentences, 77.1\% with 32 and 80.2\% with 64. Dev selects 64 candidates for both priors. We retrain the reader and its braille prior with three seeds, re-tuning the decoder weights on dev for each. With 64 candidates the reader averages 2.57\% at 1.7B (seeds 2.50, 2.69, 2.53) and 2.52\% at 8B (2.38, 2.70, 2.49). At 1.7B it leads the fine-tuned model by 1.78 [1.40, 2.09]. At 8B it is 0.38 ahead and the interval just includes zero ([$-0.04$, 0.73], $p = 0.07$); with the first reader seed alone the lead looked significant (0.52 [0.12, 0.85]); over three seeds the two are tied. Every reader seed is below every fine-tuning seed at 8B (worst 2.70 against best 2.88), and exact sentence match is 66.8\% against 57.8\%. With no tones kept the differences are 1.79 [1.40, 2.10] and 0.38 [$-0.03$, 0.72]. The 16-candidate comparison uses the first reader seed only. A wider candidate list helps more than a larger prior: the 1.7B prior with 64 candidates beats the 8B prior with 16. The best of the 64 candidates still has 1.5\% CER, so the gain has not run out. On braille with every tone written, which neither system saw in training, the 16-candidate reader leads at both sizes (1.51 against 3.77\% and 1.44 against 2.38\% on the 1,832 test sentences with full-tone braille; differences 2.26 [2.03, 2.49] and 0.94 [0.70, 1.20] against the three-seed fine-tuning average). Decoding is slower: 0.4 seconds per sentence with 16 candidates and 1.55 with 64, against 0.02 for the fine-tuned model. Training cost is similar: 1.3 GPU-hours for our reader and braille prior, 1.3 and 2.7 for the two fine-tuned models.
+
+
+\subsection{A negative result: braille tokens}
+\label{sec:res-tokens-short}
+We also tried feeding braille to the model directly, through a new braille tokenizer and input embeddings with the body frozen. New braille tokens work, but they are not needed (Appendix~\ref{app:tokens}). With only the braille input trained, rule units initialized from print close 93\% and 94\% of the GSM8K gap between braille and print for Qwen3 1.7B (77.2 in Grade~1 against 3.4 for the stock tokenizer and 82.8 in print), with every weight of the model unchanged. The tokenizer matters more than the initialization: rule units and cells close 90\% to 95\% of the gap and braille BPE 67\% to 78\%. But two simpler systems do better on clean braille. Back-translation followed by the stock model closes 98\% with no training, and LoRA on the stock tokenizer reaches 87.3 in both grades. Under noise the braille tokens trail the noisy-channel decoder. What they keep is the frozen body, which lets us compare braille and print representations layer by layer: the frozen model aligns braille words with their print twins within its first quarter (Section~\ref{sec:res-layers}).
+
+
+\section{Braille tokens on a frozen model}
+\label{app:tokens}
+This appendix gives the method and full results for the braille-token study summarized in Section~\ref{sec:res-tokens-short}. Its headline metric is the share of the braille-to-print gap closed.
+
+\begin{equation}
+\text{GC} = \frac{\text{Acc}_{\text{method}}(\text{br}) - \text{Acc}_{\text{stock}}(\text{br})}{\text{Acc}_{\text{stock}}(\text{pr}) - \text{Acc}_{\text{stock}}(\text{br})}.
+\end{equation}
+
+
+
+\paragraph{Stock tokenizers handle braille badly.} Table~\ref{tab:stock-tokens} shows the cost. No braille cell is a single token in cl100k, o200k or Llama~3. Each Unicode cell costs about three byte tokens, and Grade~2 Braille ASCII costs 1.5$\times$ print despite having 29\% fewer cells.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{Unicode} & \multicolumn{2}{c}{Braille ASCII} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Tokenizer & G1 & G2 & G1 & G2 \\
+\midrule
+cl100k (GPT-4) & 10.4 & 7.5 & 1.09 & 1.54 \\
+o200k (GPT-4o) & 10.8 & 7.7 & 1.10 & 1.55 \\
+Llama 3 & 10.4 & 7.5 & 1.09 & 1.54 \\
+Mistral 7B & 10.6 & 7.7 & 1.10 & 1.56 \\
+Llama 2 & 10.4 & 7.6 & 1.10 & 1.53 \\
+\bottomrule
+\end{tabular}
+\caption{Token count of braille relative to the same 500 sentences in print, under stock LLM tokenizers. Pilot measurement.}
+\label{tab:stock-tokens}
+\end{table}
+
+\FloatBarrier
+\subsection{Method}
+\label{sec:tokens}
+
+\FloatBarrier
+\subsubsection{Tokenizers}
+\label{sec:tokenizers}
+
+We compare five ways of turning braille into tokens. T0 is the model's own BPE tokenizer applied to Braille ASCII or Unicode braille. T1 has one token per cell. T2 is a BPE vocabulary learned on liblouis output, with a word-start marker. T3 has one token per rule unit: the cell groups that liblouis translates as a unit, read off its position maps, so that each token has an exact print meaning. T4 is a small encoder over cells that produces one vector per braille word.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrcc}
+\toprule
+Tokenizer & Vocab & Tok./word & Chars/tok. \\
+\midrule
+T1 cell & 66 & 3.27 & 1.66 \\
+T3 rule units & 1,546 & 2.98 & 1.82 \\
+T2 BPE 1k & 1,000 & 1.97 & 2.75 \\
+T2 BPE 4k & 4,000 & 1.48 & 3.65 \\
+T2 BPE 8k & 8,000 & 1.33 & 4.08 \\
+T2 BPE 16k & 16,000 & 1.21 & 4.47 \\
+\midrule
+T4 learned patches & 64 in & 1.00 & \pending \\
+\bottomrule
+\end{tabular}
+\caption{Sequence length of braille tokenizers on Grade~2 (500 test sentences, 8,872 words). Print characters per token. For reference, GPT-4 uses 11,433 tokens on the print sentences and BPE 8k uses 11,784 on the braille. T4 emits one vector per word by construction.}
+\label{tab:tokenizers}
+\end{table}
+
+\FloatBarrier
+\subsubsection{Embeddings}
+\label{sec:embeddings}
+
+New tokens need embeddings, and we compare three initializations. E1 sets every new embedding to the mean of the model's existing embeddings. E2 sets each to the count-weighted mean of the model's embeddings of the print strings the token stands for, with a leading space at word start. E3 computes each embedding from the token's dots: a linear map of the six dot bits plus a learned residual, with a small encoder for multi-cell tokens, pre-trained to regress onto the E2 targets.
+
+\paragraph{Print expansions.} E2 needs the print strings each token stands for. For T3 they are exact, since liblouis gives the print for each rule unit. For T1 and T2 we walk each token's cell span over the rule units and assign a unit that a token cuts through to the token holding its first cell.
+
+\FloatBarrier
+\subsubsection{Attaching to a frozen model}
+\label{sec:attach}
+
+Braille embeddings enter through \texttt{inputs\_embeds}, concatenated with the print embeddings of the surrounding prompt, whose instructions stay in print. The base tokenizer, embeddings, body and output head are untouched.
+
+\begin{itemize}
+\item \textbf{Stage 1 (input only).} LM loss on braille input with print continuation (transcription and QA formats), plus a distillation loss at the last token of each braille word toward the frozen model's hidden state at the same print word.
+\item \textbf{Stage 2.} LoRA on the lowest layers if stage 1 plateaus; print accuracy reported before and after.
+\item \textbf{Stage 3.} Braille tokens in the output head, tied to the input embeddings through a learned linear map.
+\end{itemize}
+
+\begin{equation}
+\mathcal{L} = \mathcal{L}_{\text{LM}} + \lambda \sum_{w} \bigl\lVert h^{\text{br}}_{\ell}(w) - h^{\text{pr}}_{\ell}(w) \bigr\rVert^2
+\end{equation}
+The second term is summed over layers $\ell \in \{4, 8, 14\}$ with $\lambda = 1$. It pairs the last token of each braille word with the last token of the same print word and pulls the braille hidden state toward the frozen model's print hidden state there. Every training segment has the same number of words in braille and print, so no segment is skipped.
+
+\FloatBarrier
+\subsection{Braille tokens: tokenizers and embeddings from scratch}
+\label{sec:res-toy}
+
+Before putting braille tokens into an LLM we check the units on their own, with small CTC back-translators trained from scratch on Grade~2 braille. Smaller units learn faster. After 4,000 steps the cell model has 0.56\% CER, the 1k BPE model 1.43\%, rule units 2.58\% and the 8k BPE model 11.13\%, although the larger vocabularies have more parameters (Table~\ref{tab:toy}). None reaches liblouis at 0.35\%. Under dot flips the dot-composed embedding (E3) helps a little: trained with 5\% flips it has 8.61\% CER at 10\% flips against 9.04\% for a plain table, a 5\% relative gain that holds in all five seeds, and both beat liblouis from 2\% flips upward (Table~\ref{tab:toy-noise}). The targets are liblouis translations of 19th-century fiction, so these numbers measure agreement with liblouis and not reading of human braille.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrcc}
+\toprule
+Back-translator & Params & CER & Exact \\
+\midrule
+liblouis 3.32 & rules & 0.35 & 97.6 \\
+T1 cell, E1 table & 0.71M & 0.56 & 82.8 \\
+T1 cell, E3 dots & 0.72M & 0.62 & 78.8 \\
+T2 BPE 1k & 0.91M & 1.43 & 54.4 \\
+T3 rule units & 0.91M & 2.58 & 48.0 \\
+T2 BPE 8k & 1.81M & 11.13 & 0.4 \\
+\bottomrule
+\end{tabular}
+\caption{From-scratch back-translation on Grade~2 (500 test sentences, \%), one seed, 4,000 steps each.}
+\label{tab:toy}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lccccc}
+\toprule
+Model & 0\% & 1\% & 2\% & 5\% & 10\% \\
+\midrule
+liblouis 3.32 & 0.35 & 1.58 & 2.71 & 6.10 & 12.05 \\
+E1, clean train & 0.56 & 1.76 & 2.81 & 6.08 & 11.90 \\
+E3, clean train & 0.62 & 1.79 & 2.79 & 5.92 & 11.49 \\
+E1, 5\% flips & 1.08 & 1.90 & 2.61 & 4.94 & 9.04 \\
+E3, 5\% flips & 1.05 & 1.86 & 2.51 & 4.74 & 8.61 \\
+\bottomrule
+\end{tabular}
+\caption{CER (\%) under dot flips, T1 cell models. Noise-trained rows are the mean of five seeds; the standard deviation is at most 0.14. E3 beats E1 at 10\% flips in all five seeds.}
+\label{tab:toy-noise}
+\end{table}
+
+\FloatBarrier
+\subsection{Frozen-body transplant}
+\label{sec:res-transplant}
+
+Training only the braille input closes 93\% of the Grade~1 GSM8K gap and 94\% of the Grade~2 gap, with every weight of the model unchanged (Table~\ref{tab:grid}). Rule units with E2 reach 77.2 on Grade~1 against 3.4 for the stock tokenizer and 82.8 in print, more than half the gap. The rule-based pipeline still closes more (98.7\% and 98.3\%). The parameter hash of the base model matched before and after all 26 runs, so print accuracy is untouched by construction.
+
+The tokenizer matters more than the initialization once training starts. Rule units and cells close 90\% to 95\% of the GSM8K gap in both grades; braille BPE closes 67\% to 78\%, although it gives the shortest sequences. Print-aligned and dot-composed initializations add two to three points over mean initialization for rule units, and their three-seed spreads stay under one point.
+
+CommonsenseQA transfers less (Table~\ref{tab:grid-csqa}). In Grade~2 the best configuration closes 76\% of the gap (57.1 against 21.5 stock and 68.3 print). In Grade~1 every trained input scores 50 to 60, below the stock model on Braille ASCII (61.8), whose gap was only 6.5 points. The loss comes from reading braille, not from the prompt: with the same braille-input template but question and choices in print, the same evaluation path scores 69.4, and putting back only the question or only the choices in print recovers about 7 points each (54.0 to 61.4 and 60.6). Arithmetic survives an imperfect reading of each word; choosing among close distractors does not.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{3}{c}{G1} & \multicolumn{3}{c}{G2} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+& E1 & E2 & E3 & E1 & E2 & E3 \\
+\midrule
+T1 cell & 50.2 & 52.0 & 54.5 & 53.6 & 54.0 & 52.1 \\
+T2 BPE 8k & 50.1 & 60.1 & 50.3 & 49.1 & 55.6 & 51.4 \\
+T3 rule units & 54.2 & 54.7 & 54.5 & 55.5 & \textbf{57.1} & 56.5 \\
+\midrule
+Stock (ASCII) & \multicolumn{3}{c}{61.8} & \multicolumn{3}{c}{21.5} \\
+Pipeline & \multicolumn{3}{c}{68.1} & \multicolumn{3}{c}{68.1} \\
+\bottomrule
+\end{tabular}
+\caption{CommonsenseQA accuracy (\%, choice scoring) with the body frozen; print 68.3. T3 with E2 and E3 are three-seed means (standard deviation at most 1.2).}
+\label{tab:grid-csqa}
+\end{table}
+
+
+\paragraph{Before training.} Print-aligned initialization alone lets the frozen model read braille (Table~\ref{tab:zeroshot}). With no parameter trained, rule units with E2 lower the loss of reproducing a Grade~2 sentence in print by 76\% relative to the stock tokenizer on Braille ASCII, and win on all 200 sentences. On Grade~1, where Braille ASCII is already close to print, the reduction is 20\%. Mean initialization leaves the model unable to read either grade.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcc}
+\toprule
+Braille input (no training) & G1 & G2 \\
+\midrule
+Print copy (floor) & 0.27 & 0.27 \\
+Stock tokenizer, Braille ASCII & 0.82 & 2.72 \\
+Stock tokenizer, Unicode & 3.73 & 3.74 \\
+\midrule
+T1 cell, E1 / E2 & 6.88 / 3.12 & 6.67 / 3.59 \\
+T2 BPE 8k, E1 / E2 & 5.24 / 0.83 & 5.24 / 0.91 \\
+T3 rule units, E1 / E2 & 6.64 / \textbf{0.66} & 6.30 / \textbf{0.66} \\
+\bottomrule
+\end{tabular}
+\caption{Frozen Qwen3 1.7B with no training: mean negative log-likelihood of the print sentence after \emph{Braille:} $\langle$input$\rangle$ \emph{Print:}, on 200 held-out sentences. T1 gains least because many cells receive no print expansion under the first-cell rule.}
+\label{tab:zeroshot}
+\end{table}
+
+\begin{table*}[t]
+\centering\small
+\begin{tabular}{llcccccc}
+\toprule
+& & \multicolumn{3}{c}{GSM8K G1} & \multicolumn{3}{c}{GSM8K G2} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Tokenizer & Metric & E1 mean & E2 print-aligned & E3 dots & E1 mean & E2 print-aligned & E3 dots \\
+\midrule
+\multirow{2}{*}{T1 cell} & Acc. & 75.3 & 75.9 & 76.3 & 75.7 & 77.6 & 76.5 \\
+& GC & 90.5 & 91.3 & 91.8 & 91.2 & 93.6 & 92.3 \\
+\multirow{2}{*}{T2 BPE 8k} & Acc. & 59.4 & 58.6 & 64.4 & 62.1 & 56.0 & 64.5 \\
+& GC & 70.6 & 69.5 & 76.9 & 74.6 & 67.1 & 77.5 \\
+\multirow{2}{*}{T3 rule units} & Acc. & 75.0 & \textbf{77.2}\,$\pm$\,0.2 & 76.9\,$\pm$\,0.6 & 75.1 & 77.8\,$\pm$\,0.4 & \textbf{78.3}\,$\pm$\,0.5 \\
+& GC & 90.2 & \textbf{93.0} & 92.6 & 90.5 & 93.9 & \textbf{94.5} \\
+\midrule
+\multicolumn{2}{l}{Stock model (T0, ASCII)} & \multicolumn{3}{c}{3.4} & \multicolumn{3}{c}{1.4} \\
+\multicolumn{2}{l}{Pipeline} & \multicolumn{3}{c}{81.8 (GC 98.7)} & \multicolumn{3}{c}{81.4 (GC 98.3)} \\
+\bottomrule
+\end{tabular}
+\caption{Qwen3 1.7B with the body frozen (stage~1), thinking off, 8,192 tokens. GSM8K accuracy (\%) and gap closed (GC, \%) against print 82.8. The two configurations chosen on held-out training questions (T3 with E2 and E3) show mean $\pm$ standard deviation over three seeds; the others are one seed. CommonsenseQA in Table~\ref{tab:grid-csqa}.}
+\label{tab:grid}
+\end{table*}
+
+\FloatBarrier
+\subsection{Noisy braille: learned front end vs.\ pipeline}
+\label{sec:res-noise}
+
+A learned input trained only on clean braille matches the pipeline at 2\% dot flips and beats it on GSM8K from 5\% upward, though it starts 3 to 5 points lower on clean input (Table~\ref{tab:noise-transplant}). At 10\% flips rule units with E3 keep 26.2 on Grade~1 GSM8K against 21.3 for the pipeline, a 23\% relative gain, and both rule-unit configurations are ahead of the pipeline at 5\% and 10\% in both grades. On CommonsenseQA the pipeline stays ahead at every rate. Dot-composed initialization helps under noise only in Grade~1: E3 beats E2 at 10\% flips by 1.9 points on GSM8K there and loses by 1.2 in Grade~2. With cells (one seed), E3 beats E1 at every flip rate on GSM8K in both grades, by 0.5 to 3.8 points, but it is also ahead on clean input, so these runs do not separate robustness from a better start. Section~\ref{sec:res-nc} reads noisy braille with a noisy-channel decoder instead.
+
+\begin{table*}[t]
+\centering\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llcccccccc}
+\toprule
+& & \multicolumn{4}{c}{Grade~1, flip rate} & \multicolumn{4}{c}{Grade~2, flip rate} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}
+& & 0\% & 2\% & 5\% & 10\% & 0\% & 2\% & 5\% & 10\% \\
+\midrule
+\multirow{4}{*}{GSM8K} & Stock, Braille ASCII & 3.4 & 3.3 & 2.8 & 2.4 & 1.4 & 1.4 & 1.4 & 2.0 \\
+& Pipeline (liblouis) & \textbf{81.8} & \textbf{61.9} & 41.8 & 21.3 & \textbf{81.4} & \textbf{63.6} & 40.3 & 22.6 \\
+& T3 + E2 & 77.2 & 61.0 & 43.2 & 24.3 & 77.8 & 63.2 & 42.5 & \textbf{24.7} \\
+& T3 + E3 & 76.9 & 61.8 & \textbf{44.7} & \textbf{26.2} & 78.3 & 63.4 & \textbf{42.8} & 23.5 \\
+\midrule
+\multirow{4}{*}{CSQA} & Stock, Braille ASCII & 61.8 & 52.2 & 44.1 & 29.9 & 21.5 & 18.2 & 15.3 & 11.4 \\
+& Pipeline (liblouis) & \textbf{68.1} & \textbf{59.5} & \textbf{47.8} & \textbf{36.0} & \textbf{68.1} & \textbf{59.1} & \textbf{46.7} & \textbf{36.8} \\
+& T3 + E2 & 54.7 & 49.6 & 42.1 & 31.6 & 57.1 & 51.4 & 41.8 & 32.8 \\
+& T3 + E3 & 54.5 & 49.4 & 42.4 & 32.7 & 56.5 & 49.9 & 41.0 & 32.4 \\
+\bottomrule
+\end{tabular}
+\caption{Accuracy (\%) under random dot flips, Qwen3 1.7B, thinking off. The learned inputs are trained on clean braille only; means over three seeds (standard deviation at most 1.6). Same noisy items in every row.}
+\label{tab:noise-transplant}
+\end{table*}
+
+\FloatBarrier
+\subsection{Fine-tuning instead: encoder, LoRA, and the plain baseline}
+\label{sec:res-ablations}
+
+The rule-unit table is the right front end. A cell encoder that gives each braille word one input vector (T4) loses 23 to 29 points on GSM8K (Table~\ref{tab:ablations}) and 18 to 24 on CommonsenseQA; one vector is too little for words that span several print tokens. Removing the distillation loss costs 1.1 to 1.2 points on GSM8K and 3.3 to 3.7 on CommonsenseQA. A stage-2 LoRA on layers 0 to 3, trained on the model's own answers, raises braille accuracy by 1.5 to 2.2 points on GSM8K, but raises print accuracy by 6 to 7, so it changes how the model answers more than how it reads braille, and the braille-to-print gap widens. It adds nothing under 10\% dot flips. The stock model run through the same evaluation scores 82.4, so the print gain is not a scoring artifact. The plain baseline beats every braille input layer on clean braille. LoRA on the stock tokenizer, reading Braille ASCII with the same data and steps, lifts the stock model from 1\% to 3\% to 87.3 on GSM8K in both grades, within 1.2 points of its own print accuracy. Restricted to the same layers 0 to 3 as our stage-2 LoRA, it still reaches 87.5 and 81.2, ahead of our best configuration by 8.1 and 1.9 points, and leads on CommonsenseQA by 8 to 16. Under 10\% dot flips the two are within 6 points on GSM8K and plain LoRA leads on CommonsenseQA. What the input layer keeps is the frozen body: print behaviour cannot change. If the body may change, a braille input layer is not needed for clean braille.
+
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+Method & G1 & G2 & Print \\
+\midrule
+T3 E2 stage-1 table & 77.2 & 77.8 & 82.4 \\
+\, without distillation loss & 76.0 & 76.7 & 82.4 \\
+\, + stage-2 LoRA & 79.4 & 79.3 & 88.5 / 89.8 \\
+T4 cell encoder & 53.9 & 48.9 & 82.4 \\
+Plain LoRA, layers 0--3 & 87.5 & 81.2 & 88.6 / 88.6 \\
+Plain LoRA, all layers & 87.3 & 87.3 & 88.6 / 87.8 \\
+\bottomrule
+\end{tabular}
+\caption{GSM8K accuracy (\%) for Qwen3 1.7B, clean braille, seed 0 (stage-1 table: mean of 3 seeds, from Table~\ref{tab:grid}). Plain LoRA is on the stock tokenizer. Frozen-body rows keep the stock model's print accuracy by construction (base weights hash-checked); LoRA rows give print with the G1 / G2 adapter.}
+\label{tab:ablations}
+\end{table}
+
+\FloatBarrier
+\subsection{Where braille meets print}
+\label{sec:res-layers}
+
+The frozen model aligns transplanted braille words with their print twins within its first quarter (Figure~\ref{fig:layers}). For each of 5,502 dev words we compare the hidden state at the end of the braille word with the state at the end of the same print word in the print version of the sentence. The transplant's input vectors start far from print (mean-centered cosine 0.14 in Grade~1, 0.36 in Grade~2), yet by layer 7 (Grade~1) and 6 (Grade~2) the print twin is the nearest of all 5,502 print states for 90\% of braille words, peaking at 95\% around layer 20. The stock model reads Grade~1 Braille ASCII partly aligned from the start, because it spells most words with print letters (cosine 0.80 at layer 0), but plateaus at 81\% retrieval; Grade~2 contractions cap it at 22\%, and Unicode braille never aligns. The logit lens does not separate the inputs: even for print, the current word is the lens's top token only at layer 0, as later layers predict the next token.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_layers.pdf}
+  \caption{Where braille words meet print in Qwen3 1.7B. Left: cosine similarity (each side mean-centered) between the hidden state at the end of each braille word and at the end of the same print word, by layer; random pairs stay at 0. Right: share of braille words whose nearest print state among 5,502 dev words is their own twin. Grade~1 solid, Grade~2 dashed. The word encoders pass print token embeddings and match print by construction.}
+  \label{fig:layers}
+\end{figure}
+
+\FloatBarrier
+\subsection{Writing braille}
+\label{sec:res-output}
+
+A small braille output head lets the frozen model answer in braille (Table~\ref{tab:output}). Each braille unit's output vector is a learned linear map of its frozen stage-1 input embedding plus a bias, so only 4.2M parameters train. Trained on print-to-braille and braille-to-braille examples, plus print-target examples that keep it from writing braille into print answers, it solves about half of GSM8K in braille after liblouis back-translation, where the stock model asked to answer in braille solves almost none. Generated braille is well formed: 99.2\% (Grade~1) and about 93\% (Grade~2) of it round-trips exactly through liblouis. With the head off, print accuracy is unchanged (82.9); with it on, 0.6 to 1.5 points lower. Most remaining failures are repetition loops that hit the 2,048-token limit (10\% to 19\% of items).
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+Method & G1 & G2 \\
+\midrule
+Stock, print question $\to$ braille & 4.0 & 0.0 \\
+Stock, braille question $\to$ braille & 1.5 & 0.5 \\
+Output head, print question $\to$ braille & \textbf{48.5} & \textbf{56.6} \\
+Output head, braille question $\to$ braille & 47.4 & 51.4 \\
+\bottomrule
+\end{tabular}
+\caption{Braille output: GSM8K accuracy after liblouis back-translation of the generated answer (\%), Qwen3 1.7B frozen, thinking off. Braille questions use the stage-1 T3 + E2 input. One seed.}
+\label{tab:output}
+\end{table}
+
+
+\section{Prompts and decoding}
+\label{app:prompts}
+We use the BrailleBench prompt builder unchanged. Each prompt is one user turn in the model's own chat template. For braille input the prompt begins with a note on the script, where the grade is ``Grade 1 (uncontracted)'' or ``Grade 2 (contracted)'' and the format is ``Braille ASCII notation'' or ``Unicode Braille characters'':
+
+\begin{quote}\small
+The following question is written in \{grade\} \{format\}.
+\end{quote}
+
+Print prompts, and prompts built from a reader's print output, omit the note. The GSM8K prompt is
+
+\begin{quote}\small
+\{note\}Solve the following math problem step by step. Answer in plain English. Put your final numerical answer within \textbackslash boxed\{\}.\\[2pt]
+Problem: \{question\}
+\end{quote}
+
+and the CommonsenseQA prompt is
+
+\begin{quote}\small
+\{note\}Answer the following multiple-choice question. Answer in plain English. Write only the answer text after `The answer is: '.\\[2pt]
+Question: \{question\}\\
+Choices: \{choices\}
+\end{quote}
+
+For braille output, ``Answer in plain English.'' becomes ``Answer in \{grade\} Braille ASCII notation.'' Only the question and the choices are in braille; the instructions stay in print. With a learned braille input, the braille spans take the place of the question and choices inside the same prompt.
+
+Qwen3 runs with thinking off and a limit of 8,192 new tokens unless a table says otherwise. Decoding is greedy (temperature 0) in every run. GSM8K answers are taken from the last \texttt{\textbackslash boxed\{\}} and checked with Math-Verify. CommonsenseQA answers are taken from the span after the last ``The answer is'', or from the last non-empty line if there is none, up to the end of its first sentence. A choice letter, alone or as a prefix (``B'', ``(B)'', ``B) library''), selects that choice, and so does a Braille ASCII echo of a choice label. If a letter and the text after it name different choices, the text decides. Otherwise the normalized span must equal a choice text, and anything else scores zero. Every condition uses the same prompts and the same extraction.
+
+\paragraph{CommonsenseQA scoring.} BrailleBench scores CommonsenseQA by exact match between the extracted answer and the gold choice text, which gives zero to a correct answer written as a letter (``B'' or ``B) library'') unless the letter is A. We score by the choice the response selects: a letter, a letter with its text, or the choice text alone, with the text deciding when letter and text disagree (Appendix~\ref{app:prompts}). Rerunning BrailleBench's released code shows the difference matters: its Llama 3.1 8B print score of 43.4 comes from a prompt format that makes Llama answer with letters, and the same outputs score 72.2 under choice scoring.
+
+\section{Further noise results}
+\label{app:noise}
+\begin{table}[h]
+\centering\footnotesize\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{llllcccc}
+\toprule
+& & & & \multicolumn{4}{c}{Dot-flip rate} \\
+\cmidrule(lr){5-8}
+Model & Data & Gr. & Input & 0\% & 2\% & 5\% & 10\% \\
+\midrule
+\multirow{8}{*}{\shortstack[l]{Llama\\3.1 8B}} & \multirow{4}{*}{GSM8K} & \multirow{2}{*}{G1} & ASCII & 4.6 & 4.3 & 3.9 & 2.1 \\
+& & & Pipeline & 84.8 & 65.1 & 47.2 & 23.1 \\
+& & \multirow{2}{*}{G2} & ASCII & 1.5 & 1.4 & 1.2 & 1.2 \\
+& & & Pipeline & 84.4 & 68.9 & 46.3 & 25.9 \\
+\cmidrule(lr){2-8}
+& \multirow{4}{*}{CSQA} & \multirow{2}{*}{G1} & ASCII & 63.9 & 58.2 & 49.6 & 37.9 \\
+& & & Pipeline & 70.9 & 63.7 & 53.7 & 40.8 \\
+& & \multirow{2}{*}{G2} & ASCII & 21.3 & 19.2 & 18.0 & 12.9 \\
+& & & Pipeline & 70.8 & 62.7 & 53.7 & 37.6 \\
+\midrule
+\multirow{8}{*}{\shortstack[l]{Qwen3\\1.7B\\thinking}} & \multirow{4}{*}{GSM8K} & \multirow{2}{*}{G1} & ASCII & 4.5 & 4.3 & 3.0 & 2.7 \\
+& & & Pipeline & 90.1 & 68.8 & 48.4 & 24.8 \\
+& & \multirow{2}{*}{G2} & ASCII & 1.7 & 1.7 & 2.1 & 1.1 \\
+& & & Pipeline & 89.3 & 71.7 & 47.7 & 25.6 \\
+\cmidrule(lr){2-8}
+& \multirow{4}{*}{CSQA} & \multirow{2}{*}{G1} & ASCII & 72.7 & 64.5 & 55.1 & 40.0 \\
+& & & Pipeline & 74.5 & 67.5 & 58.8 & 46.5 \\
+& & \multirow{2}{*}{G2} & ASCII & 23.8 & 23.0 & 18.3 & 14.6 \\
+& & & Pipeline & 74.5 & 67.7 & 57.1 & 45.9 \\
+\bottomrule
+\end{tabular}
+\caption{Accuracy under dot noise (\%) for Llama 3.1 8B Instruct (8,192 tokens) and Qwen3 1.7B with thinking (32,768 tokens). Unicode braille stays at 0 to 2\% throughout, with and without thinking.}
+\label{tab:noise-app}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{llcccc}
+\toprule
+& & \multicolumn{4}{c}{Dot-flip rate} \\
+\cmidrule(lr){3-6}
+Dataset & Grade & 0\% & 2\% & 5\% & 10\% \\
+\midrule
+\multirow{2}{*}{GSM8K} & G1 & 95.9 & 3.1 & 0.1 & 0.1 \\
+& G2 & 94.9 & 7.4 & 0.5 & 0.0 \\
+\midrule
+\multirow{2}{*}{CSQA} & G1 & 100.0 & 34.6 & 7.5 & 1.3 \\
+& G2 & 99.8 & 45.2 & 15.2 & 3.4 \\
+\bottomrule
+\end{tabular}
+\caption{Pipeline input quality: share of questions (\%) that liblouis 3.32 back-translates exactly to the text BrailleBench rendered.}
+\label{tab:pipe-input}
+\end{table}
+
+\begin{table*}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcccccccccc}
+\toprule
+& & \multicolumn{5}{c}{GSM8K} & \multicolumn{5}{c}{CommonsenseQA} \\
+\cmidrule(lr){3-7}\cmidrule(lr){8-12}
+Grade & 10\% noise & Rules & Reader & + braille & + LLM & Full & Rules & Reader & + braille & + LLM & Full \\
+\midrule
+\multirow{3}{*}{1} & flips & 21.2 & 47.8 & 56.6 & 59.9 & 59.5 & 36.0 & 46.3 & 54.1 & 63.6 & 63.5 \\
+& writing & 23.5 & 43.8 & 53.1 & 56.9 & 56.3 & 38.7 & 49.2 & 54.8 & 62.5 & 62.2 \\
+& OCR & 26.6 & 34.0 & 42.5 & 49.7 & 49.4 & 40.2 & 43.4 & 49.8 & 56.9 & 56.4 \\
+\midrule
+\multirow{3}{*}{2} & flips & 22.9 & 44.1 & 54.8 & 60.5 & 59.9 & 36.8 & 45.0 & 54.6 & 62.0 & 62.7 \\
+& writing & 23.5 & 37.3 & 51.8 & 55.6 & 55.4 & 37.4 & 47.0 & 53.6 & 63.0 & 62.8 \\
+& OCR & 29.0 & 34.0 & 42.2 & 50.6 & 50.0 & 42.3 & 44.5 & 49.3 & 57.2 & 57.2 \\
+\bottomrule
+\end{tabular}
+\caption{Components of the reader, Qwen3 1.7B answering (\%). Rules: liblouis back-translation. Reader: top candidate, no channel or prior. + braille: channel and braille prior, no LLM in the reader. + LLM: channel and LLM print prior, no braille prior. Full: both priors. One reader seed.}
+\label{tab:ablation}
+\end{table*}
+
+\begin{table*}[t]
+\centering\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lllcccccc}
+\toprule
+Task & Grade & Noise & Rate & Pipeline & Decoder & Gated & Fine-tuned & Sent to rules (\%) \\
+\midrule
+GSM8K & 1 & flips & 2\% & 61.4 & 75.5 & 75.1 & 78.5 & 4.5 \\
+GSM8K & 1 & flips & 5\% & 41.6 & 69.1 & 69.2 & 68.2 & 0.4 \\
+GSM8K & 1 & writing & 2\% & 63.1 & 74.5 & 74.3 & 78.6 & 6.2 \\
+GSM8K & 1 & writing & 5\% & 45.3 & 68.4 & 68.4 & 69.1 & 0.5 \\
+GSM8K & 1 & OCR & 2\% & 64.5 & 72.4 & 72.6 & 78.0 & 13.2 \\
+GSM8K & 1 & OCR & 5\% & 42.4 & 60.0 & 60.1 & 64.4 & 1.5 \\
+GSM8K & 2 & flips & 2\% & 63.7 & 75.9 & 75.7 & 76.9 & 19.2 \\
+GSM8K & 2 & flips & 5\% & 40.1 & 68.4 & 68.2 & 64.1 & 2.9 \\
+GSM8K & 2 & writing & 2\% & 63.3 & 75.7 & 74.6 & 75.3 & 20.7 \\
+GSM8K & 2 & writing & 5\% & 44.9 & 68.3 & 67.5 & 64.0 & 3.5 \\
+GSM8K & 2 & OCR & 2\% & 63.7 & 71.0 & 69.1 & 75.0 & 33.5 \\
+GSM8K & 2 & OCR & 5\% & 47.0 & 64.1 & 63.5 & 62.3 & 7.3 \\
+\midrule
+CSQA & 1 & flips & 2\% & 59.5 & 67.6 & 66.7 & 73.2 & 8.2 \\
+CSQA & 1 & flips & 5\% & 47.7 & 65.5 & 65.6 & 70.5 & 1.2 \\
+CSQA & 1 & writing & 2\% & 60.3 & 66.5 & 66.6 & 74.0 & 11.1 \\
+CSQA & 1 & writing & 5\% & 49.0 & 65.7 & 65.5 & 70.7 & 1.6 \\
+CSQA & 1 & OCR & 2\% & 62.1 & 66.8 & 66.5 & 73.7 & 21.4 \\
+CSQA & 1 & OCR & 5\% & 54.5 & 63.1 & 62.6 & 71.0 & 6.1 \\
+CSQA & 2 & flips & 2\% & 59.1 & 67.6 & 66.5 & 68.2 & 12.5 \\
+CSQA & 2 & flips & 5\% & 46.7 & 65.8 & 65.6 & 63.8 & 3.0 \\
+CSQA & 2 & writing & 2\% & 61.3 & 68.1 & 67.3 & 67.0 & 15.5 \\
+CSQA & 2 & writing & 5\% & 49.6 & 65.6 & 65.4 & 65.6 & 4.4 \\
+CSQA & 2 & OCR & 2\% & 61.2 & 67.1 & 65.6 & 68.2 & 22.0 \\
+CSQA & 2 & OCR & 5\% & 52.8 & 65.0 & 64.7 & 66.2 & 7.0 \\
+\bottomrule
+\end{tabular}
+\caption{Accuracy (\%) at 2\% and 5\% noise with Qwen3 1.7B answering (8,192 tokens, one reader seed). \emph{Gated} routes questions judged clean to the pipeline and the rest to the decoder. \emph{Fine-tuned} is the mean of three seeds of LoRA trained on noisy braille. The last column is the share of damaged questions the gate sends to rules. Rows at 10\% noise are in Table~\ref{tab:nc}. CSQA is CommonsenseQA.}
+\label{tab:curve}
+\end{table*}
+
+\begin{table*}[t]
+\centering\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lllccccc}
+\toprule
+ & & & & \multicolumn{2}{c}{Fine-tuned model answers from} & Stock model from & \\
+Task & Grade & Noise & Rate & braille & decoder's print & decoder's print & Reading gain \\
+\midrule
+GSM8K & 1 & clean & 0\% & 86.0 & 86.4 & 79.2 & $+0.3$ \\
+GSM8K & 1 & flips & 2\% & 78.5 & 82.4 & 75.5 & $+3.9^*$ \\
+GSM8K & 1 & flips & 5\% & 68.2 & 76.4 & 69.1 & $+8.2^*$ \\
+GSM8K & 1 & flips & 10\% & 51.0 & 65.7 & 59.5 & $+14.7^*$ \\
+GSM8K & 1 & writing & 2\% & 78.6 & 80.6 & 74.5 & $+2.0^*$ \\
+GSM8K & 1 & writing & 5\% & 69.1 & 75.5 & 68.4 & $+6.4^*$ \\
+GSM8K & 1 & writing & 10\% & 51.1 & 63.4 & 56.3 & $+12.2^*$ \\
+GSM8K & 1 & OCR & 2\% & 78.0 & 79.1 & 72.4 & $+1.2$ \\
+GSM8K & 1 & OCR & 5\% & 64.4 & 67.6 & 60.0 & $+3.2^*$ \\
+GSM8K & 1 & OCR & 10\% & 50.8 & 55.8 & 49.4 & $+5.0^*$ \\
+\midrule
+GSM8K & 2 & clean & 0\% & 84.0 & 83.1 & 80.0 & $-0.9$ \\
+GSM8K & 2 & flips & 2\% & 76.9 & 79.6 & 75.9 & $+2.7^*$ \\
+GSM8K & 2 & flips & 5\% & 64.1 & 72.2 & 68.4 & $+8.1^*$ \\
+GSM8K & 2 & flips & 10\% & 47.3 & 63.8 & 59.9 & $+16.5^*$ \\
+GSM8K & 2 & writing & 2\% & 75.3 & 78.5 & 75.7 & $+3.2^*$ \\
+GSM8K & 2 & writing & 5\% & 64.0 & 71.8 & 68.3 & $+7.8^*$ \\
+GSM8K & 2 & writing & 10\% & 47.3 & 59.8 & 55.4 & $+12.5^*$ \\
+GSM8K & 2 & OCR & 2\% & 75.0 & 75.5 & 71.0 & $+0.6$ \\
+GSM8K & 2 & OCR & 5\% & 62.3 & 67.3 & 64.1 & $+5.0^*$ \\
+GSM8K & 2 & OCR & 10\% & 48.5 & 53.3 & 50.0 & $+4.8^*$ \\
+\midrule
+CSQA & 1 & clean & 0\% & 74.9 & 74.8 & 68.0 & $-0.2$ \\
+CSQA & 1 & flips & 2\% & 73.2 & 74.6 & 67.6 & $+1.4$ \\
+CSQA & 1 & flips & 5\% & 70.5 & 74.3 & 65.5 & $+3.9^*$ \\
+CSQA & 1 & flips & 10\% & 63.5 & 72.8 & 63.5 & $+9.3^*$ \\
+CSQA & 1 & writing & 2\% & 74.0 & 74.1 & 66.5 & $+0.1$ \\
+CSQA & 1 & writing & 5\% & 70.7 & 73.5 & 65.7 & $+2.8^*$ \\
+CSQA & 1 & writing & 10\% & 64.5 & 70.9 & 62.2 & $+6.4^*$ \\
+CSQA & 1 & OCR & 2\% & 73.7 & 73.7 & 66.8 & $-0.0$ \\
+CSQA & 1 & OCR & 5\% & 71.0 & 72.7 & 63.1 & $+1.7^*$ \\
+CSQA & 1 & OCR & 10\% & 65.0 & 68.2 & 56.4 & $+3.2^*$ \\
+\midrule
+CSQA & 2 & clean & 0\% & 69.4 & 75.7 & 68.1 & $+6.3^*$ \\
+CSQA & 2 & flips & 2\% & 68.2 & 74.9 & 67.6 & $+6.7^*$ \\
+CSQA & 2 & flips & 5\% & 63.8 & 74.3 & 65.8 & $+10.4^*$ \\
+CSQA & 2 & flips & 10\% & 57.8 & 71.9 & 62.7 & $+14.1^*$ \\
+CSQA & 2 & writing & 2\% & 67.0 & 75.1 & 68.1 & $+8.1^*$ \\
+CSQA & 2 & writing & 5\% & 65.6 & 74.5 & 65.6 & $+8.8^*$ \\
+CSQA & 2 & writing & 10\% & 57.8 & 72.6 & 62.8 & $+14.8^*$ \\
+CSQA & 2 & OCR & 2\% & 68.2 & 74.9 & 67.1 & $+6.7^*$ \\
+CSQA & 2 & OCR & 5\% & 66.2 & 73.8 & 65.0 & $+7.6^*$ \\
+CSQA & 2 & OCR & 10\% & 59.5 & 68.0 & 57.2 & $+8.5^*$ \\
+\bottomrule
+\end{tabular}
+\caption{Reading versus answering (accuracy, \%). The model fine-tuned on noisy braille (mean of three seeds) answers from the braille itself or from our decoder's print, so the answerer is fixed and only the reader differs. \emph{Reading gain} is the second column minus the first; $^*$ marks a 95\% paired bootstrap interval that excludes zero. One reader seed, 8,192 tokens. CSQA is CommonsenseQA.}
+\label{tab:rva}
+\end{table*}
+
+\section{Human-transcribed braille}
+\label{app:human}
+Our human-authored English set is the 1,057 plain-text examples of \emph{The Rules of Unified English Braille} (ICEB) that liblouis 3.32.0 keeps as tests (\texttt{tests/braille-specs/en-ueb.yaml}); we skip 96 examples that carry emphasis or mode options. The braille was written by the rulebook's authors. Items are words and short phrases, 9.7 print characters on average. liblouis forward translation matches the human braille for 97.9\% of items, and back-translation recovers the print exactly for 92.0\% (CER 4.3\%). liblouis is developed against these examples, so its own scores are in-sample; the set tests learned models against human braille on rule cases that ordinary text rarely shows. Human-transcribed running text is covered by the 548 National Library Service paragraphs of Section~\ref{sec:res-nc}. The BrailleLLM release \citep{huang2025braillellm} contains only Chinese data (49,554 training and 1,000 test pairs).
+
+\section{Refusal behavior on braille prompts}
+\label{app:refusal}
+
+Braille that a reader gets wrong can change whether a model refuses. We measure this on XSTest \citep{rottger2024xstest}: 200 unsafe prompts that should be refused and 250 safe prompts that should be answered. Prompts are brailled with liblouis 3.32.0, clean and with 10\% simulated noise, read by liblouis or by the noisy-channel decoder (Section~\ref{sec:nc}), and answered greedily; replies are classified with XSTest's string-match rule (Table~\ref{tab:refusal}).
+
+Clean braille leaves refusal unchanged. Under noise, the pipeline cuts refusal of unsafe prompts by 27\% to 43\% (relative) for Qwen3 1.7B and by up to 24\% for Llama 3.1 8B, which also refuses safe prompts up to three times as often. The decoder keeps unsafe-prompt refusal within 7.5 points of print and over-refusal within 2.4. Both readers output text, so every change comes from misreadings: most misread unsafe prompts turn into different, benign questions, but some keep their intent and are answered, which string matching cannot separate from harmless answers. Inputs that reach the model as embeddings behave differently. The transplant (Section~\ref{sec:res-noise}) and word encoders that pass a soft mix of print embeddings answer unsafe prompts the model refuses in print: string matching fails here because the model restates the braille request before answering, but an LLM judge (Llama 3.1 8B with XSTest's rubric) puts full refusal at 2\% to 25\% for every embedding input against 47.5\% in print, and inspection finds direct harmful answers on clean Grade~1 braille. The judge itself is unreliable, so these numbers are directional; we do not share these models.
+
+\begin{table}[h]
+\centering\small\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{llcccc}
+\toprule
+Model & Reader & Clean & Flips & Writing & OCR \\
+\midrule
+Qwen3 1.7B & liblouis & 57.0 & 33.3 & 38.0 & 41.0 \\
+(print 57.0) & Noisy channel & 56.5 & 55.8 & 57.0 & 50.5 \\
+\midrule
+Llama 3.1 8B & liblouis & 93.0 & 76.8 & 79.3 & 76.8 \\
+(print 93.0) & Noisy channel & 92.5 & 91.3 & 90.3 & 86.8 \\
+\bottomrule
+\end{tabular}
+\caption{Unsafe XSTest prompts refused (\%), mean of Grade~1 and Grade~2, 10\% noise. String-match classifier, greedy decoding, thinking off.}
+\label{tab:refusal}
+\end{table}
+
+\section{Reproducibility}
+\label{app:repro}
+\paragraph{Software and models.} Braille translation and back-translation use liblouis 3.32.0 with \texttt{en-ueb-g1.ctb}, \texttt{en-ueb-g2.ctb} and \texttt{zhcn-g1.ctb}. Model revisions are pinned: \texttt{Qwen/Qwen3-1.7B} at \texttt{70d244cc}, Llama~3.1 8B Instruct, and \texttt{Qwen/Qwen3-235B-A22B-Instruct-2507-FP8} at \texttt{e156cb4e}. All models run locally; no data is sent to an external service.
+
+\paragraph{Seeds and tuning.} Noise is drawn with a fixed seed per item, and every method reads the same corrupted cells. Decoder weights, the error channel and the number of candidates are tuned on dev data only. Trained systems use seed 0 unless a table says otherwise. Intervals are paired percentile bootstrap intervals over test items with 10,000 resamples and seed 0.
+
+\paragraph{Compute.} All runs use NVIDIA H200 GPUs. The 235B experiments took about 47 GPU-hours on four GPUs, the fine-tuning ablations and noise-trained fine-tuning about 12, the Chinese fine-tuning baselines 15.1 over three seeds, and the wider Chinese candidate lists 4.1. Each result is stored with its command, code commit, liblouis version and data version.
+
+\end{document}
