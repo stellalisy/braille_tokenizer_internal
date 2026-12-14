@@ -7,6 +7,7 @@
 #   lora10 G LS RS                  LoRA (grade G, seed LS) answers reader seed RS's print, clean and 10%
 #   lora25 G LS RS                  the same at 2% and 5%
 #   stock25 RS G                    stock Qwen3-1.7B answers reader seed RS's print at 2% and 5%
+#   lora25t G LS RS T, stock25t RS G T   the same for one noise type T (p, w or o)
 #   abl_decode RS G VARIANTS CONDS  component variants b, c, d at 10% (reader seed RS)
 #   abl_answer RS G                 stock model answers variants a (top reading), b, c, d at 10%
 MODE=$1; shift
@@ -23,6 +24,12 @@ case $MODE in
     run --model $M --inputs $D/inputs_qwen_clean --out $O/eval_dec_clean_r$RS --conditions pipe_ncjoint_g${G}_p0 ;;
   lora25) G=$1; LS=$2; RS=$3; D=exp/nc/seeds/s$RS/g$G; M=/gpfs/scrubbed/stelli/braille/phaseC_models/g${G}_plainnz_lora_s$LS; O=exp/phaseC/g${G}_plainnz_lora_s$LS
     run --model $M --inputs $D/inputs_curve --out $O/eval_dec_curve_r$RS --conditions $(conds pipe_nce_g$G p2 p5 w2 w5 o2 o5) ;;
+  # per noise type (T in p w o), so that answering can start as soon as that type's four decode jobs finish;
+  # separate output directories keep each job's config.json and result.json its own
+  lora25t) G=$1; LS=$2; RS=$3; N=$4; D=exp/nc/seeds/s$RS/g$G; M=/gpfs/scrubbed/stelli/braille/phaseC_models/g${G}_plainnz_lora_s$LS; O=exp/phaseC/g${G}_plainnz_lora_s$LS
+    run --model $M --inputs $D/inputs_curve --out $O/eval_dec_curve_r${RS}$N --conditions $(conds pipe_nce_g$G ${N}2 ${N}5) ;;
+  stock25t) RS=$1; G=$2; N=$3; D=exp/nc/seeds/s$RS/g$G
+    run $Q --inputs $D/inputs_curve --out $D/qa_curve_8k_$N --conditions $(conds pipe_nce_g$G ${N}2 ${N}5) ;;
   stock25) RS=$1; G=$2; D=exp/nc/seeds/s$RS/g$G
     run $Q --inputs $D/inputs_curve --out $D/qa_curve_8k --conditions $(conds pipe_nce_g$G p2 p5 w2 w5 o2 o5) ;;
   abl_decode) RS=$1; G=$2; V=$3; C=$4; D=exp/nc/seeds/s$RS/g$G
