@@ -6,7 +6,7 @@
 2. **Without any LLM, the braille prior alone gives 38% to 80% of the full decoder's gain over the reader.** Variant (c) is 7.0 to 35.3 points above the liblouis pipeline in every noisy cell and 3.0 to 9.4 points below the full decoder. Against the noise-trained LoRA it leads on GSM8K under flips (+5.5, +7.5) and Grade 2 writing noise (+4.5), ties on Grade 1 writing noise, and trails under OCR noise and in every noisy CommonsenseQA cell (-3.1 to -15.2).
 3. **The channel without a prior does not help.** Variant (b) is 0.0 to 4.9 points below the reader's top reading in the noisy cells (point differences), as on dev words.
 4. **The clean GSM8K cost comes from the priors.** The reader alone and reader + channel match the pipeline on clean input (-0.1 to +0.5, no interval excludes zero). Each prior alone costs 0.5 to 1.9 points and the full decoder 0.8 to 2.3; in Grade 2 only the braille prior's cost is significant.
-5. **A question-level gate with no LLM removes the clean cost.** Routing questions judged clean to liblouis and the rest to the full decoder gives 81.4 and 80.9 on clean GSM8K (pipeline 81.5 and 80.7; decoder 79.2 and 80.0) and leaves the 10% noise cells within 0.1 points of the decoder, except Grade 2 CommonsenseQA under OCR noise (-0.5 [-0.9, -0.2]). The gate misses 0.0 to 0.9% of noisy questions at 10% noise, 0.8 to 7.2% at 5%, and 6.2 to 28.2% at 2%.
+5. **A question-level gate with no LLM removes the clean cost, but loses up to 1.9 points to the plain decoder at 2% noise (section "Noise-rate curve").** Routing questions judged clean to liblouis and the rest to the full decoder gives 81.4 and 80.9 on clean GSM8K (pipeline 81.5 and 80.7; decoder 79.2 and 80.0) and leaves the 10% noise cells within 0.1 points of the decoder, except Grade 2 CommonsenseQA under OCR noise (-0.5 [-0.9, -0.2]). The gate misses 0.0 to 0.9% of noisy questions at 10% noise, 0.8 to 7.2% at 5%, and 6.2 to 28.2% at 2%.
 
 Setting for everything below: Qwen3-1.7B (revision 70d244cc) answers, thinking off, greedy, `max_tokens` 8192; reader seed 0; k = 16; test GSM8K (1,319) and CommonsenseQA (1,221); the noisy items of `data/v2inputs`. Intervals are paired bootstrap over test items, 10,000 resamples, seed 0. "n.s." marks an interval that contains zero. liblouis 3.32.0.
 
@@ -283,7 +283,7 @@ The same gate in front of variant (c) gives a system with no LLM in reading at a
 
 ## Not done, and what did not work
 
-- **Gated accuracy at 2% and 5% noise was not measured.** No decoder answers exist at those rates. Detection there is in the table above: at 2% the gate sends 6% to 28% of noisy questions to liblouis, and what that costs in accuracy is unknown.
+- Gated accuracy at 2% and 5% noise was not part of this section; it is measured in "Noise-rate curve" below, where the gate loses up to 1.9 points to the plain decoder at 2%.
 - Reader seed 0 only, Qwen3-1.7B only. Seeds 1 and 2 and Llama were not run.
 - The cell LM likelihood alone and the round trip alone are poor detectors (above).
 - The dev set brailles print with our liblouis. On test, 80.3% of clean GSM8K spans (99.99% for CommonsenseQA) equal the liblouis forward translation of their print text, so the released GSM8K braille differs somewhat from the dev layout. Detection on test equals dev all the same.
@@ -308,3 +308,199 @@ python scripts/nc_ablation_tables.py > exp/nc/ablation/tables.md
 - Jobs: decode 628340 to 628349, 628379, 628380, 628421, 628422; timing 628350, 628351; gate features 628360 to 628363; answering 628504, 628505, 628599, 628600, 628617, 628618.
 - Code commits bb47da8 (decode), 1f13ac1 (gate), 4601669 (intervals, tables); every result file records its own command, commit and Slurm job. Tests: `tests/test_nc_ablation.py`, `tests/test_nc_qgate.py`.
 - GPU time: 13.6 hours (LLM-prior decoding 8.8, no-LLM decoding 2.7, timing runs 1.4, answering 0.5, gate features 0.2). The gate fit and all intervals ran on CPU.
+
+## Noise-rate curve: 0, 2, 5, 10% (added 2026-12-14)
+
+**Results.**
+
+1. **At 2% noise the gate loses to the plain decoder in Grade 2.** Gated minus decoder is -0.7 to -1.9 points and significant in five of the six Grade 2 cells at 2% (largest: GSM8K under OCR noise, -1.9 [-3.2, -0.6]); in Grade 1 it is significant in one of six (CommonsenseQA flips, -0.9 [-1.6, -0.2]). At 5% one of twelve cells is significant (Grade 2 GSM8K writing, -0.8 [-1.4, -0.4]), at 10% one of twelve (Grade 2 CommonsenseQA OCR, -0.5, reported above).
+2. **So the gate pays in Grade 1 and not in Grade 2.** Grade 1: +2.2 on clean GSM8K against at most -0.9 at 2%. Grade 2: +0.9 [0.0, 1.9] on clean GSM8K against -0.2 to -1.9 at 2%.
+3. **The gate sends 4.5% to 33.5% of noisy questions to liblouis at 2%, 0.4% to 7.3% at 5%, and at most 1.1% at 10%.** On those questions the decoder would have scored higher than liblouis in most cells (for example 72.0 against 65.4 on the 407 missed Grade 2 GSM8K questions at 2% OCR noise).
+4. **Both decoder systems stay far above the pipeline at every rate.** The pipeline loses 17 to 20 GSM8K points at 2% noise alone (81.5 to 61.4 through 64.5). The decoder is 4.8 to 14.1 points above it at 2% and 8.7 to 28.3 at 5%, the gated system 4.4 to 13.7 and 8.2 to 28.1; every interval excludes zero.
+5. **The noise-trained LoRA is ahead at low noise; the decoder's lead appears only from 5%.** At 0 and 2% the LoRA leads the gated system in every Grade 1 cell (3.4 to 7.4 points) and ties or leads in Grade 2. At 5% the gated system leads on Grade 2 GSM8K under flips and writing noise (+4.1, +3.4) and the rest are ties or LoRA leads. The leads at 10% under flips and writing noise are the ones already reported. Under OCR noise and on Grade 1 CommonsenseQA the decoder never leads at any rate.
+
+Setting as above: Qwen3-1.7B answers at 8192 tokens, reader seed 0, paired bootstrap with 10,000 resamples and seed 0. The gate is the one fit above, read from `exp/nc/ablation/qgate.json`; nothing was refit.
+
+### What was run and what was reused
+
+- **Inputs** (`scripts/nc_curve_inputs.py`, `data/curve_inputs`): flips at 2 and 5% and writing and OCR noise at 5% already existed (`data/phaseA`, `data/v2inputs`) and are linked. Writing and OCR noise at 2% was generated with the code and seed scheme of `scripts/v2_build_inputs.py`; the same code at 5% reproduces the stored files exactly. The Braille ASCII form for the LoRA was written for the four writing and OCR conditions. All 24 braille files were checked, span for span, against the items the gate features were computed on.
+- **Decoder:** new decodes for the six conditions, both grades (`scripts/nc_ablation_decode.py --variants e`, which reproduced the stored full-decoder outputs on 1,600 questions above), answered with the existing command.
+- **Pipeline:** new answers for flips at 2 and 5% and writing and OCR noise at 2%; 5% writing and OCR reused from `exp/v2llm/print_pipe`. Phase A has pipeline answers for flips at 2 and 5% (`exp/phaseA/qwen3-1.7b-8k`), but they come from older answering code that scores clean CommonsenseQA at 47.4 where the current pipeline run has 68.1, so they were not used.
+- **LoRA:** new answers for the six conditions with each of the six models (`exp/phaseC/g{1,2}_plainnz_lora_s{0,1,2}/eval_curve`), same command as their existing evals.
+- 0 and 10% are the existing answers.
+
+### Accuracy (%) and the share of noisy questions the gate sent to liblouis
+
+The last column is the share of questions whose braille differs from the clean braille that the gate judged clean.
+
+| Data | Gr. | Noise | Rate | Pipeline | Decoder | Gated | LoRA, 3 seeds | Noisy questions sent to liblouis |
+|---|---|---|---|---|---|---|---|---|
+| GSM8K | 1 | clean | 0% | 81.5 | 79.2 | 81.4 | 86.0 | none changed |
+| GSM8K | 1 | flips | 2% | 61.4 | 75.5 | 75.1 | 78.5 | 4.5% (57 of 1278) |
+| GSM8K | 1 | flips | 5% | 41.6 | 69.1 | 69.2 | 68.2 | 0.4% (5 of 1318) |
+| GSM8K | 1 | flips | 10% | 21.2 | 59.5 | 59.5 | 51.0 | 0.0% (0 of 1318) |
+| GSM8K | 1 | writing | 2% | 63.1 | 74.5 | 74.3 | 78.6 | 6.2% (78 of 1250) |
+| GSM8K | 1 | writing | 5% | 45.3 | 68.4 | 68.4 | 69.1 | 0.5% (6 of 1319) |
+| GSM8K | 1 | writing | 10% | 23.5 | 56.3 | 56.3 | 51.1 | 0.0% (0 of 1319) |
+| GSM8K | 1 | OCR | 2% | 64.5 | 72.4 | 72.6 | 78.0 | 13.2% (168 of 1272) |
+| GSM8K | 1 | OCR | 5% | 42.4 | 60.0 | 60.1 | 64.4 | 1.5% (20 of 1318) |
+| GSM8K | 1 | OCR | 10% | 26.6 | 49.4 | 49.4 | 50.8 | 0.1% (2 of 1318) |
+| GSM8K | 2 | clean | 0% | 80.7 | 80.0 | 80.9 | 84.0 | none changed |
+| GSM8K | 2 | flips | 2% | 63.7 | 75.9 | 75.7 | 76.9 | 19.2% (235 of 1221) |
+| GSM8K | 2 | flips | 5% | 40.1 | 68.4 | 68.2 | 64.1 | 2.9% (38 of 1313) |
+| GSM8K | 2 | flips | 10% | 22.9 | 59.9 | 59.9 | 47.3 | 0.2% (3 of 1319) |
+| GSM8K | 2 | writing | 2% | 63.3 | 75.7 | 74.6 | 75.3 | 20.7% (255 of 1232) |
+| GSM8K | 2 | writing | 5% | 44.9 | 68.3 | 67.5 | 64.0 | 3.5% (46 of 1314) |
+| GSM8K | 2 | writing | 10% | 23.5 | 55.4 | 55.4 | 47.3 | 0.1% (1 of 1318) |
+| GSM8K | 2 | OCR | 2% | 63.7 | 71.0 | 69.1 | 75.0 | 33.5% (407 of 1215) |
+| GSM8K | 2 | OCR | 5% | 47.0 | 64.1 | 63.5 | 62.3 | 7.3% (96 of 1314) |
+| GSM8K | 2 | OCR | 10% | 29.0 | 50.0 | 49.9 | 48.5 | 0.8% (11 of 1319) |
+| CSQA | 1 | clean | 0% | 68.1 | 68.0 | 68.1 | 74.9 | none changed |
+| CSQA | 1 | flips | 2% | 59.5 | 67.6 | 66.7 | 73.2 | 8.2% (90 of 1096) |
+| CSQA | 1 | flips | 5% | 47.7 | 65.5 | 65.6 | 70.5 | 1.2% (15 of 1220) |
+| CSQA | 1 | flips | 10% | 36.0 | 63.5 | 63.5 | 63.5 | 0.0% (0 of 1221) |
+| CSQA | 1 | writing | 2% | 60.3 | 66.5 | 66.6 | 74.0 | 11.1% (120 of 1077) |
+| CSQA | 1 | writing | 5% | 49.0 | 65.7 | 65.5 | 70.7 | 1.6% (20 of 1214) |
+| CSQA | 1 | writing | 10% | 38.7 | 62.2 | 62.2 | 64.5 | 0.1% (1 of 1221) |
+| CSQA | 1 | OCR | 2% | 62.1 | 66.8 | 66.5 | 73.7 | 21.4% (234 of 1092) |
+| CSQA | 1 | OCR | 5% | 54.5 | 63.1 | 62.6 | 71.0 | 6.1% (74 of 1215) |
+| CSQA | 1 | OCR | 10% | 40.2 | 56.4 | 56.4 | 65.0 | 0.3% (4 of 1221) |
+| CSQA | 2 | clean | 0% | 68.1 | 68.1 | 68.1 | 69.4 | none changed |
+| CSQA | 2 | flips | 2% | 59.1 | 67.6 | 66.5 | 68.2 | 12.5% (131 of 1048) |
+| CSQA | 2 | flips | 5% | 46.7 | 65.8 | 65.6 | 63.8 | 3.0% (36 of 1215) |
+| CSQA | 2 | flips | 10% | 36.8 | 62.7 | 62.6 | 57.8 | 0.2% (3 of 1221) |
+| CSQA | 2 | writing | 2% | 61.3 | 68.1 | 67.3 | 67.0 | 15.5% (156 of 1004) |
+| CSQA | 2 | writing | 5% | 49.6 | 65.6 | 65.4 | 65.6 | 4.4% (53 of 1205) |
+| CSQA | 2 | writing | 10% | 37.4 | 62.8 | 62.8 | 57.8 | 0.2% (3 of 1221) |
+| CSQA | 2 | OCR | 2% | 61.2 | 67.1 | 65.6 | 68.2 | 22.0% (227 of 1032) |
+| CSQA | 2 | OCR | 5% | 52.8 | 65.0 | 64.7 | 66.2 | 7.0% (85 of 1213) |
+| CSQA | 2 | OCR | 10% | 42.3 | 57.2 | 56.8 | 59.5 | 1.1% (13 of 1221) |
+
+### Paired intervals
+
+| Data | Gr. | Noise | Rate | Gated minus pipeline | Gated minus decoder | Decoder minus pipeline | Gated minus LoRA | Decoder minus LoRA |
+|---|---|---|---|---|---|---|---|---|
+| GSM8K | 1 | clean | 0% | -0.1 [-0.2, 0.0] n.s. | +2.2 [1.2, 3.3] | -2.3 [-3.3, -1.3] | -4.6 [-6.5, -2.7] | -6.8 [-8.8, -4.8] |
+| GSM8K | 1 | flips | 2% | +13.7 [11.1, 16.4] | -0.4 [-0.8, 0.1] n.s. | +14.1 [11.5, 16.8] | -3.4 [-5.6, -1.2] | -3.0 [-5.2, -0.8] |
+| GSM8K | 1 | flips | 5% | +27.6 [24.7, 30.6] | +0.1 [0.0, 0.2] n.s. | +27.5 [24.6, 30.5] | +1.0 [-1.3, 3.4] n.s. | +0.9 [-1.4, 3.3] n.s. |
+| GSM8K | 1 | flips | 10% | +38.3 [35.3, 41.2] | +0.0 [0.0, 0.0] n.s. | +38.3 [35.3, 41.2] | +8.5 [6.0, 10.9] | +8.5 [6.0, 10.9] |
+| GSM8K | 1 | writing | 2% | +11.2 [8.8, 13.7] | -0.2 [-0.8, 0.4] n.s. | +11.4 [8.9, 13.9] | -4.3 [-6.4, -2.2] | -4.0 [-6.2, -1.9] |
+| GSM8K | 1 | writing | 5% | +23.1 [20.2, 26.1] | +0.0 [0.0, 0.0] n.s. | +23.1 [20.2, 26.1] | -0.8 [-3.0, 1.6] n.s. | -0.8 [-3.0, 1.6] n.s. |
+| GSM8K | 1 | writing | 10% | +32.8 [29.9, 35.7] | +0.0 [0.0, 0.0] n.s. | +32.8 [29.9, 35.7] | +5.2 [2.8, 7.6] | +5.2 [2.8, 7.6] |
+| GSM8K | 1 | OCR | 2% | +8.1 [5.8, 10.4] | +0.2 [-0.5, 1.1] n.s. | +7.9 [5.5, 10.4] | -5.3 [-7.6, -3.2] | -5.6 [-7.8, -3.4] |
+| GSM8K | 1 | OCR | 5% | +17.7 [14.9, 20.5] | +0.1 [0.0, 0.4] n.s. | +17.6 [14.8, 20.3] | -4.3 [-6.7, -2.0] | -4.5 [-6.8, -2.1] |
+| GSM8K | 1 | OCR | 10% | +22.8 [20.2, 25.6] | +0.0 [0.0, 0.0] n.s. | +22.8 [20.2, 25.6] | -1.4 [-3.9, 1.1] n.s. | -1.4 [-3.9, 1.1] n.s. |
+| GSM8K | 2 | clean | 0% | +0.1 [-0.4, 0.7] n.s. | +0.9 [0.0, 1.9] n.s. | -0.8 [-1.9, 0.3] n.s. | -3.1 [-5.2, -1.0] | -4.0 [-6.1, -1.9] |
+| GSM8K | 2 | flips | 2% | +12.0 [9.6, 14.3] | -0.2 [-1.1, 0.7] n.s. | +12.2 [9.6, 14.8] | -1.2 [-3.4, 1.0] n.s. | -1.0 [-3.2, 1.2] n.s. |
+| GSM8K | 2 | flips | 5% | +28.1 [25.2, 31.0] | -0.1 [-0.6, 0.2] n.s. | +28.3 [25.4, 31.2] | +4.1 [1.8, 6.4] | +4.2 [2.0, 6.6] |
+| GSM8K | 2 | flips | 10% | +37.0 [34.0, 40.0] | +0.0 [0.0, 0.0] n.s. | +37.0 [34.0, 40.0] | +12.6 [10.1, 15.1] | +12.6 [10.1, 15.1] |
+| GSM8K | 2 | writing | 2% | +11.3 [9.0, 13.6] | -1.1 [-2.0, -0.1] | +12.4 [9.9, 14.8] | -0.7 [-2.9, 1.6] n.s. | +0.4 [-1.8, 2.6] n.s. |
+| GSM8K | 2 | writing | 5% | +22.6 [19.8, 25.5] | -0.8 [-1.4, -0.4] | +23.4 [20.6, 26.3] | +3.4 [1.2, 5.7] | +4.3 [2.0, 6.5] |
+| GSM8K | 2 | writing | 10% | +31.9 [29.1, 34.7] | +0.0 [0.0, 0.0] n.s. | +31.9 [29.1, 34.7] | +8.1 [5.7, 10.6] | +8.1 [5.7, 10.6] |
+| GSM8K | 2 | OCR | 2% | +5.4 [3.5, 7.3] | -1.9 [-3.2, -0.6] | +7.3 [5.0, 9.6] | -5.9 [-8.1, -3.7] | -4.0 [-6.2, -1.8] |
+| GSM8K | 2 | OCR | 5% | +16.5 [14.0, 19.1] | -0.5 [-1.2, 0.1] n.s. | +17.1 [14.4, 19.8] | +1.3 [-1.2, 3.7] n.s. | +1.8 [-0.7, 4.3] n.s. |
+| GSM8K | 2 | OCR | 10% | +20.9 [18.1, 23.7] | -0.1 [-0.5, 0.1] n.s. | +21.1 [18.3, 23.9] | +1.4 [-1.0, 3.7] n.s. | +1.5 [-0.8, 3.9] n.s. |
+| CSQA | 1 | clean | 0% | +0.0 [0.0, 0.0] n.s. | +0.1 [-0.4, 0.6] n.s. | -0.1 [-0.6, 0.4] n.s. | -6.8 [-9.2, -4.5] | -6.9 [-9.3, -4.6] |
+| CSQA | 1 | flips | 2% | +7.1 [4.8, 9.4] | -0.9 [-1.6, -0.2] | +8.0 [5.7, 10.5] | -6.5 [-9.0, -4.1] | -5.7 [-8.1, -3.2] |
+| CSQA | 1 | flips | 5% | +17.9 [15.0, 21.0] | +0.1 [-0.2, 0.5] n.s. | +17.9 [14.8, 21.0] | -4.9 [-7.5, -2.3] | -4.9 [-7.5, -2.3] |
+| CSQA | 1 | flips | 10% | +27.5 [24.1, 30.9] | +0.0 [0.0, 0.0] n.s. | +27.5 [24.1, 30.9] | +0.0 [-2.9, 2.9] n.s. | +0.0 [-2.9, 2.9] n.s. |
+| CSQA | 1 | writing | 2% | +6.3 [4.2, 8.4] | +0.1 [-0.6, 0.8] n.s. | +6.2 [4.0, 8.4] | -7.4 [-9.8, -5.0] | -7.5 [-9.9, -5.1] |
+| CSQA | 1 | writing | 5% | +16.5 [13.5, 19.6] | -0.2 [-0.5, 0.2] n.s. | +16.7 [13.6, 19.8] | -5.2 [-7.8, -2.7] | -5.0 [-7.6, -2.5] |
+| CSQA | 1 | writing | 10% | +23.4 [20.1, 26.8] | +0.0 [0.0, 0.0] n.s. | +23.4 [20.1, 26.8] | -2.4 [-5.1, 0.4] n.s. | -2.4 [-5.1, 0.4] n.s. |
+| CSQA | 1 | OCR | 2% | +4.4 [2.4, 6.5] | -0.3 [-1.2, 0.6] n.s. | +4.8 [2.5, 7.0] | -7.2 [-9.6, -4.8] | -6.9 [-9.2, -4.5] |
+| CSQA | 1 | OCR | 5% | +8.2 [5.5, 10.9] | -0.5 [-1.1, 0.0] n.s. | +8.7 [5.9, 11.4] | -8.3 [-11.0, -5.7] | -7.9 [-10.5, -5.3] |
+| CSQA | 1 | OCR | 10% | +16.1 [12.9, 19.3] | -0.1 [-0.2, 0.0] n.s. | +16.2 [13.0, 19.5] | -8.6 [-11.6, -5.8] | -8.5 [-11.4, -5.7] |
+| CSQA | 2 | clean | 0% | +0.0 [-0.2, 0.2] n.s. | +0.0 [-0.5, 0.5] n.s. | +0.0 [-0.6, 0.6] n.s. | -1.4 [-3.9, 1.2] n.s. | -1.4 [-3.9, 1.2] n.s. |
+| CSQA | 2 | flips | 2% | +7.4 [5.0, 9.8] | -1.1 [-1.8, -0.4] | +8.4 [6.0, 11.0] | -1.7 [-4.2, 0.9] n.s. | -0.6 [-3.1, 1.9] n.s. |
+| CSQA | 2 | flips | 5% | +18.9 [15.8, 22.0] | -0.2 [-0.5, 0.2] n.s. | +19.1 [16.0, 22.2] | +1.8 [-1.0, 4.5] n.s. | +1.9 [-0.8, 4.6] n.s. |
+| CSQA | 2 | flips | 10% | +25.9 [22.4, 29.3] | -0.1 [-0.2, 0.0] n.s. | +26.0 [22.5, 29.4] | +4.9 [2.0, 7.8] | +5.0 [2.0, 7.9] |
+| CSQA | 2 | writing | 2% | +6.1 [4.0, 8.2] | -0.7 [-1.5, -0.1] | +6.8 [4.7, 9.0] | +0.3 [-2.2, 3.0] n.s. | +1.1 [-1.5, 3.7] n.s. |
+| CSQA | 2 | writing | 5% | +15.8 [12.9, 18.8] | -0.2 [-0.7, 0.3] n.s. | +16.0 [12.9, 18.9] | -0.2 [-2.9, 2.6] n.s. | -0.0 [-2.7, 2.8] n.s. |
+| CSQA | 2 | writing | 10% | +25.5 [22.1, 28.8] | +0.0 [-0.2, 0.2] n.s. | +25.5 [22.0, 28.8] | +5.0 [2.1, 7.8] | +5.0 [2.1, 7.8] |
+| CSQA | 2 | OCR | 2% | +4.4 [2.5, 6.5] | -1.5 [-2.5, -0.6] | +5.9 [3.7, 8.1] | -2.6 [-5.2, 0.1] n.s. | -1.1 [-3.7, 1.6] n.s. |
+| CSQA | 2 | OCR | 5% | +11.9 [9.2, 14.6] | -0.2 [-1.0, 0.5] n.s. | +12.1 [9.2, 14.9] | -1.5 [-4.3, 1.3] n.s. | -1.3 [-4.0, 1.5] n.s. |
+| CSQA | 2 | OCR | 10% | +14.5 [11.3, 17.6] | -0.5 [-0.9, -0.2] | +15.0 [11.8, 18.2] | -2.7 [-5.7, 0.2] n.s. | -2.2 [-5.1, 0.7] n.s. |
+
+### The noisy questions the gate sent to liblouis
+
+Accuracy of the two systems on exactly those questions, 2 and 5%.
+
+| Data | Gr. | Noise | Rate | Questions | Pipeline | Decoder |
+|---|---|---|---|---|---|---|
+| GSM8K | 1 | flips | 2% | 57 | 68.4 | 78.9 |
+| GSM8K | 1 | flips | 5% | 5 | 60.0 | 40.0 |
+| GSM8K | 1 | writing | 2% | 78 | 71.8 | 75.6 |
+| GSM8K | 1 | writing | 5% | 6 | 50.0 | 50.0 |
+| GSM8K | 1 | OCR | 2% | 168 | 75.0 | 74.4 |
+| GSM8K | 1 | OCR | 5% | 20 | 65.0 | 55.0 |
+| GSM8K | 2 | flips | 2% | 235 | 76.2 | 77.4 |
+| GSM8K | 2 | flips | 5% | 38 | 55.3 | 60.5 |
+| GSM8K | 2 | writing | 2% | 255 | 69.4 | 74.9 |
+| GSM8K | 2 | writing | 5% | 46 | 58.7 | 82.6 |
+| GSM8K | 2 | OCR | 2% | 407 | 65.4 | 72.0 |
+| GSM8K | 2 | OCR | 5% | 96 | 65.6 | 72.9 |
+| CSQA | 1 | flips | 2% | 90 | 57.8 | 70.0 |
+| CSQA | 1 | flips | 5% | 15 | 60.0 | 53.3 |
+| CSQA | 1 | writing | 2% | 120 | 58.3 | 58.3 |
+| CSQA | 1 | writing | 5% | 20 | 60.0 | 70.0 |
+| CSQA | 1 | OCR | 2% | 234 | 61.5 | 62.8 |
+| CSQA | 1 | OCR | 5% | 74 | 55.4 | 63.5 |
+| CSQA | 2 | flips | 2% | 131 | 61.8 | 73.3 |
+| CSQA | 2 | flips | 5% | 36 | 58.3 | 63.9 |
+| CSQA | 2 | writing | 2% | 156 | 60.3 | 65.4 |
+| CSQA | 2 | writing | 5% | 53 | 52.8 | 56.6 |
+| CSQA | 2 | OCR | 2% | 227 | 59.0 | 67.4 |
+| CSQA | 2 | OCR | 5% | 85 | 58.8 | 62.4 |
+
+### Dev-only analysis: other thresholds (not the reported system)
+
+The reported test system is unchanged. This table uses only the 10,000 dev questions per grade: for other operating points of the detector, the share of clean dev questions sent to the decoder against the share of noisy dev questions sent to liblouis. No dev answers exist, so this is detection only.
+
+Grade 1:
+
+| Rule | Clean dev questions sent to the decoder % | Missed at 2% | Missed at 5% | Missed at 10% | Missed at 2%, flips / writing / OCR |
+|---|---|---|---|---|---|
+| as fit (reported system) | 2.2 | 8.9 | 1.6 | 0.1 | 5.1 / 6.7 / 14.8 |
+| any reader/liblouis disagreement (dis > 0) | 2.5 | 8.7 | 1.6 | 0.1 | 4.9 / 6.6 / 14.7 |
+| any disagreement or round-trip mismatch (dis > 0 or rt > 0) | 2.5 | 8.6 | 1.5 | 0.1 | 4.9 / 6.6 / 14.3 |
+| logistic score > -1.347 (clean false alarms about 5%) | 5.0 | 8.5 | 1.1 | 0.1 | 4.9 / 6.8 / 14.0 |
+| logistic score > -1.423 (clean false alarms about 10%) | 10.0 | 6.8 | 0.7 | 0.0 | 3.8 / 5.4 / 11.4 |
+| logistic score > -1.478 (clean false alarms about 20%) | 20.0 | 5.5 | 0.5 | 0.0 | 3.0 / 4.1 / 9.6 |
+| logistic score > -1.525 (clean false alarms about 30%) | 30.0 | 4.4 | 0.4 | 0.0 | 2.2 / 3.3 / 7.6 |
+| logistic score > -1.675 (clean false alarms about 50%) | 50.0 | 3.4 | 0.4 | 0.0 | 1.4 / 2.8 / 6.0 |
+
+Grade 2:
+
+| Rule | Clean dev questions sent to the decoder % | Missed at 2% | Missed at 5% | Missed at 10% | Missed at 2%, flips / writing / OCR |
+|---|---|---|---|---|---|
+| as fit (reported system) | 9.9 | 20.0 | 4.7 | 0.4 | 16.5 / 16.5 / 27.2 |
+| any reader/liblouis disagreement (dis > 0) | 14.5 | 15.7 | 4.3 | 0.5 | 12.0 / 11.8 / 23.4 |
+| any disagreement or round-trip mismatch (dis > 0 or rt > 0) | 14.5 | 14.1 | 3.9 | 0.4 | 11.2 / 10.0 / 21.2 |
+| logistic score > -0.319 (clean false alarms about 5%) | 5.0 | 32.8 | 8.6 | 0.8 | 29.4 / 28.3 / 40.6 |
+| logistic score > -0.885 (clean false alarms about 10%) | 10.0 | 20.0 | 4.6 | 0.4 | 16.5 / 16.5 / 27.2 |
+| logistic score > -1.454 (clean false alarms about 20%) | 20.0 | 11.7 | 2.9 | 0.2 | 9.4 / 8.2 / 17.7 |
+| logistic score > -1.487 (clean false alarms about 30%) | 30.0 | 9.7 | 2.6 | 0.2 | 7.2 / 6.8 / 15.2 |
+| logistic score > -1.537 (clean false alarms about 50%) | 50.0 | 7.2 | 1.8 | 0.2 | 5.3 / 5.0 / 11.5 |
+
+- **Grade 2:** judging a question noisy on any reader/liblouis disagreement or round-trip mismatch would send 14.5% of clean dev questions to the decoder in place of 9.9% and cut the misses at 2% from 20.0% to 14.1%. Halving them takes about 30% of clean questions. Since the Grade 2 decoder costs only 0.8 points on clean GSM8K, a looser Grade 2 gate gives up little on clean input.
+- **Grade 1:** the fitted threshold already fires on almost any disagreement. No threshold on these signals gets the 2% misses much below 8.5% without sending 10% or more of clean questions to the decoder, where the Grade 1 decoder costs 2.3 points.
+- The missed questions are those where the reader's top reading agrees with liblouis on every word and the round trip reproduces the input. One or two corrupted cells that still read as a valid word leave no trace in these signals.
+
+### Not as planned
+
+- One decode job (628649, Grade 1 OCR 5%) landed on the same slow node as the earlier outlier (g004) and took 2.0 hours against about 1.1 for its siblings; its outputs are complete.
+- Eleven of twelve decode jobs show FAILED in Slurm from the vLLM teardown abort; all 24 decoded files, 24 decoder answer files, 16 pipeline answer files and 72 LoRA answer files are full length.
+
+### Reproduce
+
+```
+python scripts/nc_curve_inputs.py --bb $BRL_SCRATCH/ext/braillebench --out data/curve_inputs
+bash scripts/nc_curve_submit.sh decode       # jobs 628644 to 628655
+bash scripts/nc_curve_submit.sh baselines    # pipeline 628656, LoRA 628657 to 628662
+bash scripts/nc_curve_submit.sh answer       # 628749, 628750, 628762
+python scripts/nc_curve_ci.py --out exp/nc/ablation/curve.json > exp/nc/ablation/curve_tables.md
+```
+
+Runs: `exp/nc/g{1,2}/inputs_curve` (decodes, `decode_meta_e_*.json`), `exp/nc/g{1,2}/qa_curve_8k`, `exp/nc/curve/pipe_8k`, `exp/phaseC/g{1,2}_plainnz_lora_s{0,1,2}/eval_curve`; intervals and gate routing in `exp/nc/ablation/curve.json`. Code commits 2ee9376 (inputs, submit) and 0787867 (intervals); each result file records its command, commit and job. liblouis 3.32.0.
+
+GPU time for this section: 18.2 hours (decoding 13.9, LoRA answering 3.9, pipeline answering 0.2, decoder answering 0.2). Both sections together: 31.8 hours.

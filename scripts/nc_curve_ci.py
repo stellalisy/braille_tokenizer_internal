@@ -125,23 +125,27 @@ def main():
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     json.dump(res, open(a.out, "w"), indent=1)
 
-    cells = [(ds, g, tag, rate) for ds in M for g in (1, 2) for tag in TYPES for rate in RATES]
+    # the clean row is the same for the three noise types, so it is printed once per dataset and grade
+    cells = [(ds, g, tag, rate) for ds in DS for g in (1, 2) for tag in TYPES for rate in RATES if rate or tag == "p"]
+
+    def nm(tag, rate):
+        return f"{TYPES[tag]} | {rate}%" if rate else "clean | 0%"
     print("### accuracy\n\n| Data | Gr. | Noise | Rate | Pipeline | Decoder | Gated | LoRA, 3 seeds | Noisy questions sent to liblouis |\n|---|---|---|---|---|---|---|---|---|")
     for ds, g, tag, rate in cells:
         r = res.get(f"{ds}_g{g}_{tag}_{rate}")
         if r:
-            print(f"| {DS[ds]} | {g} | {TYPES[tag]} | {rate}% | {r['pipeline']:.1f} | {r['decoder']:.1f} | {r['gated']:.1f} | {r['lora3']:.1f} | "
+            print(f"| {DS[ds]} | {g} | {nm(tag, rate)} | {r['pipeline']:.1f} | {r['decoder']:.1f} | {r['gated']:.1f} | {r['lora3']:.1f} | "
                   + (f"{r['missed_pct_of_changed']:.1f}% ({r['missed']} of {r['changed']})" if r["changed"] else "none changed") + " |")
     print("\n### intervals\n\n| Data | Gr. | Noise | Rate | Gated minus pipeline | Gated minus decoder | Decoder minus pipeline | Gated minus LoRA | Decoder minus LoRA |\n|---|---|---|---|---|---|---|---|---|")
     for ds, g, tag, rate in cells:
         r = res.get(f"{ds}_g{g}_{tag}_{rate}")
         if r:
-            print(f"| {DS[ds]} | {g} | {TYPES[tag]} | {rate}% | " + " | ".join(ci(r[k]) for k in ("gated_minus_pipeline", "gated_minus_decoder", "decoder_minus_pipeline", "gated_minus_lora3", "decoder_minus_lora3")) + " |")
+            print(f"| {DS[ds]} | {g} | {nm(tag, rate)} | " + " | ".join(ci(r[k]) for k in ("gated_minus_pipeline", "gated_minus_decoder", "decoder_minus_pipeline", "gated_minus_lora3", "decoder_minus_lora3")) + " |")
     print("\n### accuracy of pipeline and decoder on the noisy questions the gate sent to liblouis\n\n| Data | Gr. | Noise | Rate | Questions | Pipeline | Decoder |\n|---|---|---|---|---|---|---|")
     for ds, g, tag, rate in cells:
         r = res.get(f"{ds}_g{g}_{tag}_{rate}")
         if r and r["on_missed"] and rate in (2, 5):
-            print(f"| {DS[ds]} | {g} | {TYPES[tag]} | {rate}% | {r['missed']} | {r['on_missed']['pipeline']:.1f} | {r['on_missed']['decoder']:.1f} |")
+            print(f"| {DS[ds]} | {g} | {nm(tag, rate)} | {r['missed']} | {r['on_missed']['pipeline']:.1f} | {r['on_missed']['decoder']:.1f} |")
     for g in (1, 2):
         print(f"\n### dev only, Grade {g}: other thresholds\n\n| Rule | Clean dev questions sent to the decoder % | Missed at 2% | Missed at 5% | Missed at 10% | Missed at 2%, flips / writing / OCR |\n|---|---|---|---|---|---|")
         for r in dev_tab[f"g{g}"]:
