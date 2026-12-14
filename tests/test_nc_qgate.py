@@ -64,3 +64,15 @@ def test_logistic_separates_and_is_deterministic():
 def test_route():
     out = route([True, False, True], rules_score=[1, 1, 0], decoder_score=[0, 0, 1])
     assert out.tolist() == [0.0, 1.0, 1.0]
+
+
+def test_apply_gate_single_signal_and_logistic():
+    from brltok.nc_qgate import apply_gate
+    X = np.array([[-1.0, 0.0, 0.0], [-2.0, 0.1, 0.05], [-3.0, 0.0, 0.3]])
+    fit = {"chosen": "dis", "detectors": {"dis": {"threshold": 0.01, "sign": 1}}}
+    assert apply_gate(fit, X).tolist() == [False, True, True]
+    fit = {"chosen": "lm", "detectors": {"lm": {"threshold": -2.5, "sign": -1}}}
+    assert apply_gate(fit, X).tolist() == [False, False, True]
+    lg = {"mean": [0.0, 0.0, 0.0], "std": [1.0, 1.0, 1.0], "w": [0.0, 10.0, 10.0], "b": -1.0}
+    fit = {"chosen": "all", "detectors": {"all": {"threshold": 0.0, "sign": 1, "logistic": lg}}}
+    assert apply_gate(fit, X).tolist() == [False, True, True]     # scores -1, 0.5, 2

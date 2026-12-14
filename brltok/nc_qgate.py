@@ -106,3 +106,13 @@ def logistic_score(model: dict, X):
 def route(judged_noisy, rules_score, decoder_score):
     """Per-item score of the gated system: the decoder's where judged noisy, the rules' elsewhere."""
     return np.where(np.asarray(judged_noisy, bool), np.asarray(decoder_score, float), np.asarray(rules_score, float))
+
+
+def apply_gate(fit: dict, X):
+    """Judged-noisy flags from a stored gate. fit: one grade's entry of scripts/nc_qgate.py's output
+    ({"chosen": name, "detectors": {name: {"threshold", "sign"[, "logistic"]}}}); X: rows of (lm, rt, dis)."""
+    X = np.asarray(X, float)
+    name = fit["chosen"]
+    det = fit["detectors"][name]
+    v = logistic_score(fit["detectors"]["all"]["logistic"], X) if name == "all" else X[:, SIGNALS.index(name)]
+    return predict_threshold(v, det["threshold"], det["sign"])
