@@ -1073,3 +1073,7 @@ Removed: Chinese table rows "Ours, top reading", "Ours, 1.7B prior, k=16", "Ours
 ## 2026-12-14 12:35 PST: three reader seeds change one claim
 
 The fixed-answerer comparison now has three reader seeds at clean and 10% noise. The 10% result holds on every seed. The clean result does not: on clean Grade 1 GSM8K the seed-averaged reader then LoRA is 1.2 points behind the LoRA reading braille, so "32 of 40 and never lower" was a one-seed statement and is false on three. Paper (Overleaf 0bbf11d) now says 31 of the 36 damaged conditions and never lower, and reports the clean cells separately as 1 ahead / 2 level / 1 behind. Table tab:rva rows at 0% and 10% are seed averages; 2% and 5% rows stay on seed 0 until those jobs finish (queue congested). Combined-system range corrected to 2.9 to 11.6.
+
+## 2026-12-14 13:10 PST: paper rewritten from a new outline
+
+Stella asked for a full rewrite around three field-level claims and gave the title "Model-Agnostic Braille Reader from Language Priors". New file `main.tex` in the Overleaf project (ee7ec29); `acl_latex.tex` is kept unchanged as the previous version. The main text is organized by claim: the problem is damaged braille; correction has to happen in braille; reading is not answering; the prior does the reading; each of the first and third ends with a recommendation to the field. Preamble and appendix were carried over from `acl_latex.tex` unchanged apart from the title. Numbers are those already recorded in RESULTS.md; no new results.
