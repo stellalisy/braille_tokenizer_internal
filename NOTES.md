@@ -1017,3 +1017,8 @@ Consequence for framing, my reading: "correct before translating" stands (reader
 - Caveats kept in the paper: one reader seed; at 0% and 2% the reading advantage is level in 8 of 16 cells.
 - Paper: new paragraph "Reading versus answering", appendix Table tab:rva, discussion and limitation rewritten.
 - No further experiments planned before the deadline; remaining time goes to a read-through.
+
+## 2026-12-14: consistency read-through of the paper
+
+- An independent read-only review found contradictions between old and new text; fixed in the paper: "correcting the print does not repair" scoped to question answering (photographs differ); print prior "alone recovers all of it" instead of "supplies the rest"; "best system at every nonzero noise rate"; whole-system comparison with fine-tuning introduced as such, fixed-answerer comparison after it; human-braille appendix no longer says running text is untested; stale phrases removed; reader/decoder naming stated once.
+- Not resolved (need the source runs to settle): stock print GSM8K appears as 82.8, 83.0, 82.4 and 82.9 in different sections (different harness runs and token limits); clean pipeline 81.8/81.4 in older tables against 81.5/80.7 in the 8,192-token runs; "5,078 questions" against 2 x 2,540; which 8B model is the print prior in the frontier paragraph; reader spread "1.2" against "1.3".
