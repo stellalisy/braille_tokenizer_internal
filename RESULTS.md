@@ -621,3 +621,47 @@ Every verdict against the fine-tune matches reader seed 0. One number gets worse
 | 8B | 2.50 / 2.33 / 2.31 | 2.38 (0.11) | 1.44 | +0.94 [0.70, 1.20] |
 
 The full-tone lead holds at both sizes against the seed average. Our reader here still has one seed.
+
+## Decoder components and a clean/noisy gate (2026-12-14)
+
+The LLM print prior carries most of the correction; the braille prior alone recovers about half; with the LLM present the braille prior adds nothing measurable on test question answering. A question-level gate with no LLM removes the decoder's cost on clean braille. Full report with every interval: `docs/reports/decoder_ablation.md` (helper commit `5ed2a84`). Qwen3-1.7B answering, 8,192 tokens, reader seed 0, 10% noise, paired bootstrap (10k, seed 0). GPU: 13.6 h.
+
+Variants: (a) reader top-1; (b) + channel; (c) + braille prior, no LLM in the reader; (d) + LLM prior, no braille prior; (e) full.
+
+| Data | Gr. | Input | Pipeline | (a) | (b) | (c) | (d) | (e) | LoRA, 3 seeds |
+|---|---|---|---|---|---|---|---|---|---|
+| GSM8K | 1 | clean | 81.5 | 81.8 | 81.3 | 79.8 | 79.6 | 79.2 | 86.0 |
+| GSM8K | 1 | flips | 21.2 | 47.8 | 44.5 | 56.6 | 59.9 | 59.5 | 51.0 |
+| GSM8K | 1 | writing | 23.5 | 43.8 | 42.1 | 53.1 | 56.9 | 56.3 | 51.1 |
+| GSM8K | 1 | OCR | 26.6 | 34.0 | 33.4 | 42.5 | 49.7 | 49.4 | 50.8 |
+| GSM8K | 2 | clean | 80.7 | 81.2 | 81.1 | 78.9 | 80.2 | 80.0 | 84.0 |
+| GSM8K | 2 | flips | 22.9 | 44.1 | 40.9 | 54.8 | 60.5 | 59.9 | 47.3 |
+| GSM8K | 2 | writing | 23.5 | 37.3 | 36.5 | 51.8 | 55.6 | 55.4 | 47.3 |
+| GSM8K | 2 | OCR | 29.0 | 34.0 | 34.0 | 42.2 | 50.6 | 50.0 | 48.5 |
+| CSQA | 1 | clean | 68.1 | 67.8 | 68.1 | 66.9 | 68.0 | 68.0 | 74.9 |
+| CSQA | 1 | flips | 36.0 | 46.3 | 44.5 | 54.1 | 63.6 | 63.5 | 63.5 |
+| CSQA | 1 | writing | 38.7 | 49.2 | 44.3 | 54.8 | 62.5 | 62.2 | 64.5 |
+| CSQA | 1 | OCR | 40.2 | 43.4 | 42.4 | 49.8 | 56.9 | 56.4 | 65.0 |
+| CSQA | 2 | clean | 68.1 | 67.7 | 67.7 | 67.7 | 68.5 | 68.1 | 69.4 |
+| CSQA | 2 | flips | 36.8 | 45.0 | 45.0 | 54.6 | 62.0 | 62.7 | 57.8 |
+| CSQA | 2 | writing | 37.4 | 47.0 | 43.9 | 53.6 | 63.0 | 62.8 | 57.8 |
+| CSQA | 2 | OCR | 42.3 | 44.5 | 42.8 | 49.3 | 57.2 | 57.2 | 59.5 |
+
+- (d) minus (e): -0.7 to +0.6 in all 16 cells, none significant.
+- (c) share of the full decoder's gain over the bare reader: 51% to 80% on GSM8K, 38% to 54% on CommonsenseQA. (c) is 7 to 35 points above the pipeline in every noisy cell and decodes 3 to 4.5 times faster than (e) (GSM8K 0.65 to 0.83 s against 1.49 to 2.83 s per question).
+- (c) against the three-seed noise-trained LoRA: ahead on GSM8K under flips (+5.5 [3.0, 8.0], +7.5 [5.1, 10.0]) and Grade 2 writing (+4.5 [2.0, 6.9]); level on Grade 1 writing; behind under OCR noise and in every noisy CommonsenseQA cell (-3.1 to -15.2).
+- (b) is 0 to 4.9 points below (a) under noise: the channel without a prior does not help.
+- The clean GSM8K cost comes from the priors: the bare reader matches liblouis on clean input.
+
+**Gate (liblouis if a question is judged clean, full decoder otherwise).** Detector: share of words where the reader's top reading disagrees with liblouis (Grade 1; balanced accuracy 97.2 dev and test), or a logistic combination of that, the liblouis round trip and the cell-LM score (Grade 2; 91.1 / 91.2). Fit on 10,000 dev questions per grade. False alarms on clean input: 1.6% (G1), 9.7% (G2). Noisy questions judged clean: 10% noise 0.0 to 0.9%; 5% 0.8 to 7.2%; 2% 6.2 to 28.2%.
+
+| Gr. | Data | Clean: pipeline / decoder / gated | Gated minus decoder, clean | Gated minus decoder, 10% noise |
+|---|---|---|---|---|
+| 1 | GSM8K | 81.5 / 79.2 / 81.4 | +2.2 [1.2, 3.3] | 0.0 in all three |
+| 1 | CSQA | 68.1 / 68.0 / 68.1 | +0.1 n.s. | 0.0, 0.0, -0.1 n.s. |
+| 2 | GSM8K | 80.7 / 80.0 / 80.9 | +0.9 [0.0, 1.9] n.s. | 0.0, 0.0, -0.1 n.s. |
+| 2 | CSQA | 68.1 / 68.1 / 68.1 | 0.0 n.s. | -0.1 n.s., 0.0, -0.5 [-0.9, -0.2] (OCR) |
+
+Not measured: gated accuracy at 2% and 5% noise (no decoder answers exist there); reader seeds 1 and 2; Llama.
+
+Runs: `exp/nc/g{1,2}/inputs_abl`, `exp/nc/g{1,2}/qa_abl_8k`, `exp/nc/g{1,2}/qgate`, `exp/nc/ablation/{ci,qgate}.json`. Code: `brltok/nc_ablation.py`, `brltok/nc_qgate.py`, `scripts/nc_ablation_*.py`, `scripts/nc_qgate*.py`, tests in `tests/test_nc_ablation.py`, `tests/test_nc_qgate.py`.

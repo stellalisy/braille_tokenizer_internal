@@ -990,3 +990,13 @@ Stella rejected the framing "a frozen LLM as prior matches or beats fine-tuning 
 `acl_latex.tex` is now this version (title: "Reading Braille That Rules Cannot Read"). The separate `acl_latex_short.tex` and `scripts/paper_mkshort.py` are removed; the previous long text is in the Overleaf history at `b7163d4`.
 
 Evidence still owed for contribution (3): the split between priors is measured only on dev words (no priors 81.9, braille prior 92.0, LLM 93.2, both 94.4). A helper is measuring it on test question answering, together with a clean-versus-noisy gate (report will be `docs/reports/decoder_ablation.md`). The paper's wording on (3) and the Limitations sentence about the gate are to be updated from that report.
+
+## 2026-12-14: ablation overturns the "braille prior does most of the work" reading
+
+On dev words the braille prior alone looked close to the LLM (92.0 against 93.2). I wrote the paper's third contribution from that ("a small language model over braille supplies most of the gain"). The test question-answering ablation does not support it: the braille prior alone recovers 51% to 80% of the gain on GSM8K and 38% to 54% on CommonsenseQA, the LLM prior alone equals the full decoder, and with the LLM present the braille prior adds nothing measurable. The channel without a prior hurts slightly.
+
+Paper changed accordingly (same day): the third contribution now reads "correction needs a language prior, and print carries most of it"; the abstract's last sentence, the "Which prior does the work" paragraph and a new appendix table (tab:ablation) carry the test numbers. The LLM-free reader is described as a faster variant that still beats the pipeline everywhere under noise and beats fine-tuning on GSM8K under flips.
+
+The gate works at 0% and 10% noise and is now a paragraph in the noisy-braille results ("Routing clean braille to rules"); Limitations says its behaviour at 2% noise (6% to 28% of damaged questions sent to rules) has no accuracy measurement. Open: whether to measure gated accuracy at 2% and 5%, which needs decoder answers at those rates.
+
+Consequence for framing, my reading: "correct before translating" stands (reader plus any prior is 13 to 38 points above rules), but the LLM is not optional if one wants the full gain, so the method should be described with the LLM print prior as a main component and the braille prior as the LLM-free alternative.
