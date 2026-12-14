@@ -26,13 +26,25 @@ RATES = (0, 2, 5, 10)
 SEEDS = (0, 1, 2)
 
 
+
+def f1(x, sign=False, places="0.1"):
+    """x rounded once, half up, from the stored 6-decimal value (never from an already rounded number)."""
+    from decimal import Decimal, ROUND_HALF_UP
+    q = Decimal(repr(round(float(x), 6))).quantize(Decimal(places), rounding=ROUND_HALF_UP)
+    return f"{q:+}" if sign else str(q)
+
+
+def f0(x):
+    return f1(x, places="1")
+
+
 def load(path, ds):
     rows = [json.loads(l) for l in open(path, encoding="utf8")]
     return np.array([float(r["metrics"][M[ds]]) for r in rows]), [r["gold"] for r in rows]
 
 
 def ci(d):
-    s = f"{d[0]:+.1f} [{d[1]:.1f}, {d[2]:.1f}]"
+    s = f"{f1(d[0], True)} [{f1(d[1])}, {f1(d[2])}]"
     return s if (d[1] > 0 or d[2] < 0) else s + " n.s."
 
 
@@ -52,10 +64,10 @@ def main():
 
     def diff(x, y):
         one = np.ones(len(x))
-        return [round(float(v), 3 if i == 3 else 2) for i, v in enumerate(paired_ratio_ci(x, one, y, one, a.reps))]
+        return [round(float(v), 6) for i, v in enumerate(paired_ratio_ci(x, one, y, one, a.reps))]
 
     def pc(x):
-        return round(float(100 * np.mean(x)), 2)
+        return round(float(100 * np.mean(x)), 6)
 
     gate = json.load(open(a.gate))
     res = {"print": {}, "cells": {}}
@@ -123,11 +135,11 @@ def main():
     for ds in DS:
         for g in (1, 2):
             r = res["print"][f"{ds}_g{g}"]
-            print(f"| {DS[ds]} | {g} | {r['stock']:.1f} | " + " / ".join(f"{x:.1f}" for x in r["lora_seeds"]) + f" | {r['lora3']:.1f} | {ci(r['lora_minus_stock'])} |")
+            print(f"| {DS[ds]} | {g} | {f1(r['stock'])} | " + " / ".join(f"{f1(x)}" for x in r["lora_seeds"]) + f" | {f1(r['lora3'])} | {ci(r['lora_minus_stock'])} |")
     print("\n### accuracy\n\n| Data | Gr. | Noise | Rate | LoRA reads braille | Decoder then LoRA | Gated then LoRA | Decoder then stock | Gated then stock | LoRA on print |\n|---|---|---|---|---|---|---|---|---|---|")
     for ds, g, tag, rate in cells:
         r = res["cells"][f"{ds}_g{g}_{tag}_{rate}"]
-        print(f"| {DS[ds]} | {g} | {nm(tag, rate)} | " + " | ".join(f"{r[k]:.1f}" for k in ("lora_braille", "decoder_lora", "gated_lora", "decoder_stock", "gated_stock", "lora_print")) + " |")
+        print(f"| {DS[ds]} | {g} | {nm(tag, rate)} | " + " | ".join(f"{f1(r[k])}" for k in ("lora_braille", "decoder_lora", "gated_lora", "decoder_stock", "gated_stock", "lora_print")) + " |")
     print("\n### intervals\n\n| Data | Gr. | Noise | Rate | Decoder then LoRA minus LoRA reading braille | Gated then LoRA minus LoRA reading braille | Decoder then LoRA minus decoder then stock | Gated then LoRA minus gated then stock |\n|---|---|---|---|---|---|---|---|")
     for ds, g, tag, rate in cells:
         r = res["cells"][f"{ds}_g{g}_{tag}_{rate}"]

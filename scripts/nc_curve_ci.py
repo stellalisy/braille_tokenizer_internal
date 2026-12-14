@@ -22,6 +22,18 @@ TYPES = {"p": "flips", "w": "writing", "o": "OCR"}
 RATES = (0, 2, 5, 10)
 
 
+
+def f1(x, sign=False, places="0.1"):
+    """x rounded once, half up, from the stored 6-decimal value (never from an already rounded number)."""
+    from decimal import Decimal, ROUND_HALF_UP
+    q = Decimal(repr(round(float(x), 6))).quantize(Decimal(places), rounding=ROUND_HALF_UP)
+    return f"{q:+}" if sign else str(q)
+
+
+def f0(x):
+    return f1(x, places="1")
+
+
 def load(path, ds):
     rows = [json.loads(l) for l in open(path, encoding="utf8")]
     return np.array([float(r["metrics"][M[ds]]) for r in rows]), [r["gold"] for r in rows]
@@ -38,7 +50,7 @@ def paths(ds, g, c):
 
 
 def ci(d):
-    s = f"{d[0]:+.1f} [{d[1]:.1f}, {d[2]:.1f}]"
+    s = f"{f1(d[0], True)} [{f1(d[1])}, {f1(d[2])}]"
     return s if (d[1] > 0 or d[2] < 0) else s + " n.s."
 
 
@@ -53,7 +65,7 @@ def main():
 
     def diff(x, y):
         one = np.ones(len(x))
-        return [round(float(v), 3 if i == 3 else 2) for i, v in enumerate(paired_ratio_ci(x, one, y, one, a.reps))]
+        return [round(float(v), 6) for i, v in enumerate(paired_ratio_ci(x, one, y, one, a.reps))]
 
     gate = json.load(open(a.gate))
     res, dev_tab = {}, {}
@@ -85,15 +97,15 @@ def main():
                     gated = route(jn, pipe, dec)
                     lavg = np.mean([x[0] for x in lora], axis=0)
                     miss = changed & ~jn
-                    row = {"n": len(gold), "pipeline": round(float(100 * pipe.mean()), 2), "decoder": round(float(100 * dec.mean()), 2),
-                           "gated": round(float(100 * gated.mean()), 2), "lora3": round(float(100 * lavg.mean()), 2),
-                           "lora_seeds": [round(float(100 * x[0].mean()), 2) for x in lora],
+                    row = {"n": len(gold), "pipeline": round(float(100 * pipe.mean()), 6), "decoder": round(float(100 * dec.mean()), 6),
+                           "gated": round(float(100 * gated.mean()), 6), "lora3": round(float(100 * lavg.mean()), 6),
+                           "lora_seeds": [round(float(100 * x[0].mean()), 6) for x in lora],
                            "gated_minus_pipeline": diff(gated, pipe), "gated_minus_decoder": diff(gated, dec),
                            "decoder_minus_pipeline": diff(dec, pipe), "gated_minus_lora3": diff(gated, lavg),
                            "decoder_minus_lora3": diff(dec, lavg),
                            "changed": int(changed.sum()), "to_liblouis": int((~jn).sum()), "missed": int(miss.sum()),
-                           "missed_pct_of_changed": round(100 * float(miss.sum()) / max(1, int(changed.sum())), 2),
-                           "on_missed": {"pipeline": round(float(100 * pipe[miss].mean()), 1), "decoder": round(float(100 * dec[miss].mean()), 1)} if miss.any() else None}
+                           "missed_pct_of_changed": round(100 * float(miss.sum()) / max(1, int(changed.sum())), 6),
+                           "on_missed": {"pipeline": round(float(100 * pipe[miss].mean()), 6), "decoder": round(float(100 * dec[miss].mean()), 6)} if miss.any() else None}
                     res[f"{ds}_g{g}_{tag}_{rate}"] = row
         # dev only: other operating points of the detector
         drows = [json.loads(l) for l in open(f"exp/nc/g{g}/qgate/dev_features.jsonl", encoding="utf8")]
@@ -110,13 +122,13 @@ def main():
             cands.append((f"logistic score > {t:.3f} (clean false alarms about {fa}%)", lg > t))
         tab = []
         for name, pred in cands:
-            r = {"rule": name, "clean_false_alarm_pct": round(100 * float(pred[clean].mean()), 1)}
+            r = {"rule": name, "clean_false_alarm_pct": round(100 * float(pred[clean].mean()), 6)}
             for rate in (2, 5, 10):
                 m = np.array([c != "p0" and int(c[1:]) == rate for c in dc]) & dy
-                r[f"missed_pct_{rate}"] = round(100 * float((~pred[m]).mean()), 1)
+                r[f"missed_pct_{rate}"] = round(100 * float((~pred[m]).mean()), 6)
                 for tag in TYPES:
                     mt = (dc == f"{tag}{rate}") & dy
-                    r[f"missed_pct_{tag}{rate}"] = round(100 * float((~pred[mt]).mean()), 1)
+                    r[f"missed_pct_{tag}{rate}"] = round(100 * float((~pred[mt]).mean()), 6)
             tab.append(r)
         dev_tab[f"g{g}"] = tab
     res["_dev_thresholds"] = dev_tab
@@ -134,8 +146,8 @@ def main():
     for ds, g, tag, rate in cells:
         r = res.get(f"{ds}_g{g}_{tag}_{rate}")
         if r:
-            print(f"| {DS[ds]} | {g} | {nm(tag, rate)} | {r['pipeline']:.1f} | {r['decoder']:.1f} | {r['gated']:.1f} | {r['lora3']:.1f} | "
-                  + (f"{r['missed_pct_of_changed']:.1f}% ({r['missed']} of {r['changed']})" if r["changed"] else "none changed") + " |")
+            print(f"| {DS[ds]} | {g} | {nm(tag, rate)} | {f1(r['pipeline'])} | {f1(r['decoder'])} | {f1(r['gated'])} | {f1(r['lora3'])} | "
+                  + (f"{f1(r['missed_pct_of_changed'])}% ({r['missed']} of {r['changed']})" if r["changed"] else "none changed") + " |")
     print("\n### intervals\n\n| Data | Gr. | Noise | Rate | Gated minus pipeline | Gated minus decoder | Decoder minus pipeline | Gated minus LoRA | Decoder minus LoRA |\n|---|---|---|---|---|---|---|---|---|")
     for ds, g, tag, rate in cells:
         r = res.get(f"{ds}_g{g}_{tag}_{rate}")
@@ -145,11 +157,11 @@ def main():
     for ds, g, tag, rate in cells:
         r = res.get(f"{ds}_g{g}_{tag}_{rate}")
         if r and r["on_missed"] and rate in (2, 5):
-            print(f"| {DS[ds]} | {g} | {nm(tag, rate)} | {r['missed']} | {r['on_missed']['pipeline']:.1f} | {r['on_missed']['decoder']:.1f} |")
+            print(f"| {DS[ds]} | {g} | {nm(tag, rate)} | {r['missed']} | {f1(r['on_missed']['pipeline'])} | {f1(r['on_missed']['decoder'])} |")
     for g in (1, 2):
         print(f"\n### dev only, Grade {g}: other thresholds\n\n| Rule | Clean dev questions sent to the decoder % | Missed at 2% | Missed at 5% | Missed at 10% | Missed at 2%, flips / writing / OCR |\n|---|---|---|---|---|---|")
         for r in dev_tab[f"g{g}"]:
-            print(f"| {r['rule']} | {r['clean_false_alarm_pct']:.1f} | {r['missed_pct_2']:.1f} | {r['missed_pct_5']:.1f} | {r['missed_pct_10']:.1f} | {r['missed_pct_p2']:.1f} / {r['missed_pct_w2']:.1f} / {r['missed_pct_o2']:.1f} |")
+            print(f"| {r['rule']} | {f1(r['clean_false_alarm_pct'])} | {f1(r['missed_pct_2'])} | {f1(r['missed_pct_5'])} | {f1(r['missed_pct_10'])} | {f1(r['missed_pct_p2'])} / {f1(r['missed_pct_w2'])} / {f1(r['missed_pct_o2'])} |")
 
 
 if __name__ == "__main__":

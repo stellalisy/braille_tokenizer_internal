@@ -47,7 +47,7 @@ def main():
 
     def diff(x, y):
         one = np.ones(len(x))
-        return [round(float(v), 3 if i == 3 else 2) for i, v in enumerate(paired_ratio_ci(x, one, y, one, a.reps))]
+        return [round(float(v), 6) for i, v in enumerate(paired_ratio_ci(x, one, y, one, a.reps))]
 
     res = {}
     for g in (1, 2):
@@ -57,10 +57,10 @@ def main():
         dets = {}
         for j, name in enumerate(SIGNALS):
             t, s, acc = fit_threshold(dX[:, j], dy)
-            dets[name] = {"threshold": t, "sign": s, "dev_balanced_accuracy": round(100 * acc, 2)}
+            dets[name] = {"threshold": t, "sign": s, "dev_balanced_accuracy": round(100 * acc, 6)}
         lg = fit_logistic(dX, dy)
         t, s, acc = fit_threshold(logistic_score(lg, dX), dy)
-        dets["all"] = {"logistic": lg, "threshold": t, "sign": s, "dev_balanced_accuracy": round(100 * acc, 2)}
+        dets["all"] = {"logistic": lg, "threshold": t, "sign": s, "dev_balanced_accuracy": round(100 * acc, 6)}
 
         def judge(name, X):
             v = logistic_score(lg, X) if name == "all" else X[:, SIGNALS.index(name)]
@@ -73,16 +73,16 @@ def main():
             for c in sorted({r["cond"] for r in rows}, key=lambda c: (c[0], int(c[1:]))):
                 m = np.array([r["cond"] == c for r in rows])
                 yy, pp = y[m], pred[m]
-                out[c] = {"n": int(m.sum()), "truly_noisy": int(yy.sum()), "judged_noisy_pct": round(100 * pp.mean(), 2),
-                          "false_negative_pct": round(100 * (~pp[yy]).mean(), 2) if yy.any() else None,
-                          "false_positive_pct": round(100 * pp[~yy].mean(), 2) if (~yy).any() else None,
-                          "accuracy_pct": round(100 * (pp == yy).mean(), 2),
+                out[c] = {"n": int(m.sum()), "truly_noisy": int(yy.sum()), "judged_noisy_pct": round(100 * pp.mean(), 6),
+                          "false_negative_pct": round(100 * (~pp[yy]).mean(), 6) if yy.any() else None,
+                          "false_positive_pct": round(100 * pp[~yy].mean(), 6) if (~yy).any() else None,
+                          "accuracy_pct": round(100 * (pp == yy).mean(), 6),
                           "missed": int((~pp[yy]).sum()), "false_alarms": int(pp[~yy].sum())}
             return out
         for name in ORDER:
             dets[name]["dev"] = by_cond(drows, dX, dy, name)
             dets[name]["test"] = by_cond(trows, tX, ty, name)
-            dets[name]["test_balanced_accuracy"] = round(100 * balanced_accuracy(judge(name, tX), ty), 2)
+            dets[name]["test_balanced_accuracy"] = round(100 * balanced_accuracy(judge(name, tX), ty), 6)
         # end to end, from the stored per-item answers
         e2e = {}
         pred_all = {name: judge(name, tX) for name in ORDER}
@@ -91,7 +91,7 @@ def main():
                 idx = [k for k, r in enumerate(trows) if r["cond"] == c and r["ds"] == ds]
                 assert [trows[k]["i"] for k in idx] == list(range(len(idx)))
                 pipe, gold = load(f"exp/v2llm/print_pipe/{ds}_pipe_g{g}_{c}_details.jsonl", ds)
-                row = {"n": len(gold), "pipeline": round(float(100 * pipe.mean()), 2)}
+                row = {"n": len(gold), "pipeline": round(float(100 * pipe.mean()), 6)}
                 decs = {"full": f"exp/nc/g{g}/qa_qwen_8k/{ds}_pipe_ncjoint_g{g}_{c}_details.jsonl",
                         "c": f"exp/nc/g{g}/qa_abl_8k/{ds}_pipe_ncc_g{g}_{c}_details.jsonl"}
                 for dn, path in decs.items():
@@ -99,11 +99,11 @@ def main():
                         continue
                     dec, gd = load(path, ds)
                     assert gd == gold and len(idx) == len(gold)
-                    sub = {"decoder": round(float(100 * dec.mean()), 2), "decoder_minus_pipeline": diff(dec, pipe)}
+                    sub = {"decoder": round(float(100 * dec.mean()), 6), "decoder_minus_pipeline": diff(dec, pipe)}
                     for name in ORDER + ("oracle",):
                         jn = ty[idx] if name == "oracle" else pred_all[name][idx]
                         gated = route(jn, pipe, dec)
-                        sub[name] = {"gated": round(float(100 * gated.mean()), 2), "to_decoder_pct": round(100 * float(np.mean(jn)), 2),
+                        sub[name] = {"gated": round(float(100 * gated.mean()), 6), "to_decoder_pct": round(100 * float(np.mean(jn)), 6),
                                      "minus_pipeline": diff(gated, pipe), "minus_decoder": diff(gated, dec)}
                     row[dn] = sub
                 e2e[f"{ds}_{c}"] = row

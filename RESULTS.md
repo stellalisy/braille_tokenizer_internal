@@ -639,27 +639,27 @@ Variants: (a) reader top-1; (b) + channel; (c) + braille prior, no LLM in the re
 | GSM8K | 2 | writing | 23.5 | 37.3 | 36.5 | 51.8 | 55.6 | 55.4 | 47.3 |
 | GSM8K | 2 | OCR | 29.0 | 34.0 | 34.0 | 42.2 | 50.6 | 50.0 | 48.5 |
 | CSQA | 1 | clean | 68.1 | 67.8 | 68.1 | 66.9 | 68.0 | 68.0 | 74.9 |
-| CSQA | 1 | flips | 36.0 | 46.3 | 44.5 | 54.1 | 63.6 | 63.5 | 63.5 |
+| CSQA | 1 | flips | 36.0 | 46.3 | 44.6 | 54.1 | 63.6 | 63.6 | 63.5 |
 | CSQA | 1 | writing | 38.7 | 49.2 | 44.3 | 54.8 | 62.5 | 62.2 | 64.5 |
-| CSQA | 1 | OCR | 40.2 | 43.4 | 42.4 | 49.8 | 56.9 | 56.4 | 65.0 |
-| CSQA | 2 | clean | 68.1 | 67.7 | 67.7 | 67.7 | 68.5 | 68.1 | 69.4 |
+| CSQA | 1 | OCR | 40.2 | 43.4 | 42.4 | 49.8 | 56.9 | 56.4 | 64.9 |
+| CSQA | 2 | clean | 68.1 | 67.6 | 67.6 | 67.7 | 68.5 | 68.1 | 69.4 |
 | CSQA | 2 | flips | 36.8 | 45.0 | 45.0 | 54.6 | 62.0 | 62.7 | 57.8 |
-| CSQA | 2 | writing | 37.4 | 47.0 | 43.9 | 53.6 | 63.0 | 62.8 | 57.8 |
+| CSQA | 2 | writing | 37.3 | 47.0 | 43.9 | 53.6 | 63.0 | 62.8 | 57.8 |
 | CSQA | 2 | OCR | 42.3 | 44.5 | 42.8 | 49.3 | 57.2 | 57.2 | 59.5 |
 
 - (d) minus (e): -0.7 to +0.6 in all 16 cells, none significant.
 - (c) share of the full decoder's gain over the bare reader: 51% to 80% on GSM8K, 38% to 54% on CommonsenseQA. (c) is 7 to 35 points above the pipeline in every noisy cell and decodes 3 to 4.5 times faster than (e) (GSM8K 0.65 to 0.83 s against 1.49 to 2.83 s per question).
-- (c) against the three-seed noise-trained LoRA: ahead on GSM8K under flips (+5.5 [3.0, 8.0], +7.5 [5.1, 10.0]) and Grade 2 writing (+4.5 [2.0, 6.9]); level on Grade 1 writing; behind under OCR noise and in every noisy CommonsenseQA cell (-3.1 to -15.2).
+- (c) against the three-seed noise-trained LoRA: ahead on GSM8K under flips (+5.5 [3.0, 8.0], +7.5 [5.1, 10.0]) and Grade 2 writing (+4.4 [2.0, 6.9]); level on Grade 1 writing; behind under OCR noise and in every noisy CommonsenseQA cell (-3.1 to -15.2).
 - (b) is 0 to 4.9 points below (a) under noise: the channel without a prior does not help.
 - The clean GSM8K cost comes from the priors: the bare reader matches liblouis on clean input.
 
-**Gate (liblouis if a question is judged clean, full decoder otherwise).** Detector: share of words where the reader's top reading disagrees with liblouis (Grade 1; balanced accuracy 97.2 dev and test), or a logistic combination of that, the liblouis round trip and the cell-LM score (Grade 2; 91.1 / 91.2). Fit on 10,000 dev questions per grade. False alarms on clean input: 1.6% (G1), 9.7% (G2). Noisy questions judged clean: 10% noise 0.0 to 0.9%; 5% 0.8 to 7.2%; 2% 6.2 to 28.2%.
+**Gate (liblouis if a question is judged clean, full decoder otherwise).** Detector: share of words where the reader's top reading disagrees with liblouis (Grade 1; balanced accuracy 97.2 dev and test), or a logistic combination of that, the liblouis round trip and the cell-LM score (Grade 2; 91.1 / 91.2). Fit on 10,000 dev questions per grade. False alarms on clean input: 1.7% (G1), 9.7% (G2). Noisy questions judged clean: 10% noise 0.0 to 0.9%; 5% 0.8 to 7.2%; 2% 6.2 to 28.2%.
 
 | Gr. | Data | Clean: pipeline / decoder / gated | Gated minus decoder, clean | Gated minus decoder, 10% noise |
 |---|---|---|---|---|
 | 1 | GSM8K | 81.5 / 79.2 / 81.4 | +2.2 [1.2, 3.3] | 0.0 in all three |
 | 1 | CSQA | 68.1 / 68.0 / 68.1 | +0.1 n.s. | 0.0, 0.0, -0.1 n.s. |
-| 2 | GSM8K | 80.7 / 80.0 / 80.9 | +0.9 [0.0, 1.9] n.s. | 0.0, 0.0, -0.1 n.s. |
+| 2 | GSM8K | 80.7 / 80.0 / 80.9 | +0.9 [0.0, 1.9] n.s. | 0.0, 0.0, -0.2 n.s. |
 | 2 | CSQA | 68.1 / 68.1 / 68.1 | 0.0 n.s. | -0.1 n.s., 0.0, -0.5 [-0.9, -0.2] (OCR) |
 
 Not measured: gated accuracy at 2% and 5% noise (no decoder answers exist there); reader seeds 1 and 2; Llama.
@@ -689,17 +689,17 @@ Qwen3-1.7B answers at 8,192 tokens, reader seed 0, gate exactly as fit before, L
 | CSQA | 1 | writing | 2% | 60.3 | 66.5 | 66.6 | 74.0 | 11.1% |
 | CSQA | 1 | writing | 5% | 49.0 | 65.7 | 65.5 | 70.7 | 1.6% |
 | CSQA | 1 | OCR | 2% | 62.1 | 66.8 | 66.5 | 73.7 | 21.4% |
-| CSQA | 1 | OCR | 5% | 54.5 | 63.1 | 62.6 | 71.0 | 6.1% |
+| CSQA | 1 | OCR | 5% | 54.5 | 63.1 | 62.7 | 71.0 | 6.1% |
 | CSQA | 2 | flips | 2% | 59.1 | 67.6 | 66.5 | 68.2 | 12.5% |
 | CSQA | 2 | flips | 5% | 46.7 | 65.8 | 65.6 | 63.8 | 3.0% |
 | CSQA | 2 | writing | 2% | 61.3 | 68.1 | 67.3 | 67.0 | 15.5% |
 | CSQA | 2 | writing | 5% | 49.6 | 65.6 | 65.4 | 65.6 | 4.4% |
 | CSQA | 2 | OCR | 2% | 61.2 | 67.1 | 65.6 | 68.2 | 22.0% |
-| CSQA | 2 | OCR | 5% | 52.8 | 65.0 | 64.7 | 66.2 | 7.0% |
+| CSQA | 2 | OCR | 5% | 52.8 | 64.9 | 64.7 | 66.2 | 7.0% |
 
 - Decoder minus pipeline: +4.8 to +14.1 at 2%, +8.7 to +28.3 at 5%; every interval excludes zero. The pipeline loses 17 to 20 GSM8K points at 2% noise.
 - Gated minus decoder at 2%: Grade 1 at most -0.9, significant in 1 of 6 cells (clean GSM8K gain +2.2). Grade 2 -0.7 to -1.9, significant in 5 of 6 (clean GSM8K gain +0.9 [0.0, 1.9]). At 5%: significant in 1 of 12 (Grade 2 GSM8K writing -0.8 [-1.4, -0.4]).
-- Gated minus LoRA: at 2% LoRA ahead in 7 of 12 (all six Grade 1 cells and Grade 2 GSM8K OCR; 3.4 to 7.4 points), 5 ties. At 5% LoRA ahead in 4 (Grade 1 GSM8K OCR and all Grade 1 CSQA; 4.3 to 8.3), 6 ties, ours ahead in 2 (Grade 2 GSM8K flips +4.1 [1.8, 6.4], writing +3.4 [1.2, 5.7]).
+- Gated minus LoRA: at 2% LoRA ahead in 7 of 12 (all six Grade 1 cells and Grade 2 GSM8K OCR; 3.4 to 7.4 points), 5 ties. At 5% LoRA ahead in 4 (Grade 1 GSM8K OCR and all Grade 1 CSQA; 4.3 to 8.4), 6 ties, ours ahead in 2 (Grade 2 GSM8K flips +4.1 [1.8, 6.4], writing +3.4 [1.2, 5.7]).
 - Dev only (detection, no answers): no threshold removes the 2% misses. Grade 1: 8.9% missed as fit; 6.8% at 10% clean false alarms. Grade 2: 20.0% as fit; 14.1% at 14.5% clean false alarms.
 - Phase A pipeline answers for flips at 2% and 5% came from older answering code (clean CSQA 47.4 against 68.1 now) and were re-answered.
 
@@ -721,5 +721,5 @@ Decoder then LoRA against LoRA reading the braille itself (ahead / level / behin
 - Reading gain at 5% and 10%: +1.7 to +16.5, all intervals exclude zero. The five level cells at 2% are the two GSM8K OCR cells and the three Grade 1 CSQA cells.
 - Decoder then LoRA beats decoder then stock by 2.9 to 11.7 points in all 40 cells; it is the best system measured at every rate.
 - Grade 2 LoRA reading clean CSQA braille scores 69.4, 6.4 below its print score; through the decoder 75.7.
-- On clean GSM8K both readers lose about 3 points against LoRA-on-print (decoder 2.6 and 3.4, LoRA 3.0 and 2.5).
+- On clean GSM8K both readers lose about 3 points against LoRA-on-print (decoder 2.7 and 3.4, LoRA 3.0 and 2.5).
 - Gate with LoRA answering: +2.3 [1.4, 3.3] on clean G1 GSM8K, +1.6 [0.8, 2.5] on G2; still about -1.0 on G2 GSM8K at 2% writing and OCR.

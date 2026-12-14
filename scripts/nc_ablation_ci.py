@@ -76,7 +76,7 @@ def main():
 
     def diff(x, y):
         one = np.ones(len(x))
-        return [round(float(v), 3 if i == 3 else 2) for i, v in enumerate(paired_ratio_ci(x, one, y, one, a.reps))]
+        return [round(float(v), 6) for i, v in enumerate(paired_ratio_ci(x, one, y, one, a.reps))]
 
     res = {}
     for ds in M:
@@ -88,7 +88,7 @@ def main():
                 assert all(x[1] == gold for x in lora)
                 lavg = np.mean([x[0] for x in lora], axis=0)
                 p = float(100 * pipe.mean())
-                row = {"n": len(gold), "print": round(pr, 2), "pipeline": round(p, 2), "lora3": round(float(100 * lavg.mean()), 2)}
+                row = {"n": len(gold), "print": round(pr, 6), "pipeline": round(p, 6), "lora3": round(float(100 * lavg.mean()), 6)}
                 sc = {}
                 for v in VARS:
                     path = var_path(v, g, c, ds)
@@ -100,14 +100,14 @@ def main():
                     sc[v] = x
                 for v, x in sc.items():
                     acc = float(100 * x.mean())
-                    row[v] = {"acc": round(acc, 2), "minus_pipeline": diff(x, pipe), "minus_lora3": diff(x, lavg)}
+                    row[v] = {"acc": round(acc, 6), "minus_pipeline": diff(x, pipe), "minus_lora3": diff(x, lavg)}
                     if "e" in sc and v != "e":
                         row[v]["minus_full"] = diff(x, sc["e"])
                     if c != "p0":
-                        row[v]["recovered"] = round(100 * (acc - p) / (pr - p), 1)
+                        row[v]["recovered"] = round(100 * (acc - p) / (pr - p), 6)
                         if "a" in sc and "e" in sc and v not in "ae":   # share of the full decoder's gain over the reader
                             ga = float(100 * (sc["e"].mean() - sc["a"].mean()))
-                            row[v]["share_of_full_gain_over_reader"] = round(100 * (acc - 100 * sc["a"].mean()) / ga, 1) if ga else None
+                            row[v]["share_of_full_gain_over_reader"] = round(100 * (acc - 100 * sc["a"].mean()) / ga, 6) if ga else None
                 res[f"{ds}_g{g}_{c}"] = row
                 print(f"{ds}_g{g}_{c}", json.dumps(row), flush=True)
     res["_timing"] = {f"g{g}": timing(g) for g in (1, 2)}

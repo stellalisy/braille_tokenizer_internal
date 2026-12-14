@@ -1,12 +1,14 @@
 # Decoder component ablation and a question-level clean/noisy gate (2026-12-14)
 
+Tables regenerated 2026-12-14 with single rounding: values are stored to six decimals and rounded once, half up, when printed. The first version rounded to two decimals and then to one, which moved some cells by 0.1.
+
 **Results.**
 
 1. **The LLM print prior carries the decoder on question answering. Removing the braille prior changes nothing measurable.** Variant (d), reader + channel + LLM prior, is within -0.7 to +0.6 points of the full decoder in all 16 cells, and no interval excludes zero.
-2. **Without any LLM, the braille prior alone gives 38% to 80% of the full decoder's gain over the reader.** Variant (c) is 7.0 to 35.3 points above the liblouis pipeline in every noisy cell and 3.0 to 9.4 points below the full decoder. Against the noise-trained LoRA it leads on GSM8K under flips (+5.5, +7.5) and Grade 2 writing noise (+4.5), ties on Grade 1 writing noise, and trails under OCR noise and in every noisy CommonsenseQA cell (-3.1 to -15.2).
+2. **Without any LLM, the braille prior alone gives 38% to 80% of the full decoder's gain over the reader.** Variant (c) is 7.0 to 35.3 points above the liblouis pipeline in every noisy cell and 3.0 to 9.4 points below the full decoder. Against the noise-trained LoRA it leads on GSM8K under flips (+5.5, +7.5) and Grade 2 writing noise (+4.4), ties on Grade 1 writing noise, and trails under OCR noise and in every noisy CommonsenseQA cell (-3.1 to -15.2).
 3. **The channel without a prior does not help.** Variant (b) is 0.0 to 4.9 points below the reader's top reading in the noisy cells (point differences), as on dev words.
-4. **The clean GSM8K cost comes from the priors.** The reader alone and reader + channel match the pipeline on clean input (-0.1 to +0.5, no interval excludes zero). Each prior alone costs 0.5 to 1.9 points and the full decoder 0.8 to 2.3; in Grade 2 only the braille prior's cost is significant.
-5. **A question-level gate with no LLM removes the clean cost, but loses up to 1.9 points to the plain decoder at 2% noise (section "Noise-rate curve").** Routing questions judged clean to liblouis and the rest to the full decoder gives 81.4 and 80.9 on clean GSM8K (pipeline 81.5 and 80.7; decoder 79.2 and 80.0) and leaves the 10% noise cells within 0.1 points of the decoder, except Grade 2 CommonsenseQA under OCR noise (-0.5 [-0.9, -0.2]). The gate misses 0.0 to 0.9% of noisy questions at 10% noise, 0.8 to 7.2% at 5%, and 6.2 to 28.2% at 2%.
+4. **The clean GSM8K cost comes from the priors.** The reader alone and reader + channel match the pipeline on clean input (-0.2 to +0.5, no interval excludes zero). Each prior alone costs 0.5 to 1.9 points and the full decoder 0.8 to 2.3; in Grade 2 only the braille prior's cost is significant.
+5. **A question-level gate with no LLM removes the clean cost, but loses up to 1.9 points to the plain decoder at 2% noise (section "Noise-rate curve").** Routing questions judged clean to liblouis and the rest to the full decoder gives 81.4 and 80.9 on clean GSM8K (pipeline 81.5 and 80.7; decoder 79.2 and 80.0) and leaves the 10% noise cells within 0.2 points of the decoder, except Grade 2 CommonsenseQA under OCR noise (-0.5 [-0.9, -0.2]). The gate misses 0.0 to 0.9% of noisy questions at 10% noise, 0.8 to 7.2% at 5%, and 6.2 to 28.2% at 2%.
 
 Setting for everything below: Qwen3-1.7B (revision 70d244cc) answers, thinking off, greedy, `max_tokens` 8192; reader seed 0; k = 16; test GSM8K (1,319) and CommonsenseQA (1,221); the noisy items of `data/v2inputs`. Intervals are paired bootstrap over test items, 10,000 resamples, seed 0. "n.s." marks an interval that contains zero. liblouis 3.32.0.
 
@@ -39,12 +41,12 @@ No new tuning job was needed. `scripts/nc_dev.py` already tunes each set of prio
 | GSM8K | 2 | writing | 23.5 | 37.3 | 36.5 | 51.8 | 55.6 | 55.4 | 47.3 |
 | GSM8K | 2 | OCR | 29.0 | 34.0 | 34.0 | 42.2 | 50.6 | 50.0 | 48.5 |
 | CSQA | 1 | clean | 68.1 | 67.8 | 68.1 | 66.9 | 68.0 | 68.0 | 74.9 |
-| CSQA | 1 | flips | 36.0 | 46.3 | 44.5 | 54.1 | 63.6 | 63.5 | 63.5 |
+| CSQA | 1 | flips | 36.0 | 46.3 | 44.6 | 54.1 | 63.6 | 63.6 | 63.5 |
 | CSQA | 1 | writing | 38.7 | 49.2 | 44.3 | 54.8 | 62.5 | 62.2 | 64.5 |
-| CSQA | 1 | OCR | 40.2 | 43.4 | 42.4 | 49.8 | 56.9 | 56.4 | 65.0 |
-| CSQA | 2 | clean | 68.1 | 67.7 | 67.7 | 67.7 | 68.5 | 68.1 | 69.4 |
+| CSQA | 1 | OCR | 40.2 | 43.4 | 42.4 | 49.8 | 56.9 | 56.4 | 64.9 |
+| CSQA | 2 | clean | 68.1 | 67.6 | 67.6 | 67.7 | 68.5 | 68.1 | 69.4 |
 | CSQA | 2 | flips | 36.8 | 45.0 | 45.0 | 54.6 | 62.0 | 62.7 | 57.8 |
-| CSQA | 2 | writing | 37.4 | 47.0 | 43.9 | 53.6 | 63.0 | 62.8 | 57.8 |
+| CSQA | 2 | writing | 37.3 | 47.0 | 43.9 | 53.6 | 63.0 | 62.8 | 57.8 |
 | CSQA | 2 | OCR | 42.3 | 44.5 | 42.8 | 49.3 | 57.2 | 57.2 | 59.5 |
 
 LoRA is the noise-trained plain LoRA, per-item mean over three seeds.
@@ -53,21 +55,21 @@ LoRA is the noise-trained plain LoRA, per-item mean over three seeds.
 
 | Data | Gr. | Input | (a) | (b) | (c) | (d) | (e) |
 |---|---|---|---|---|---|---|---|
-| GSM8K | 1 | clean | +0.3 [-0.4, 1.0] n.s. | -0.1 [-0.8, 0.5] n.s. | -1.7 [-2.8, -0.8] | -1.9 [-2.7, -1.1] | -2.3 [-3.3, -1.3] |
-| GSM8K | 1 | flips | +26.5 [23.9, 29.2] | +23.3 [20.7, 25.9] | +35.3 [32.5, 38.1] | +38.7 [35.7, 41.5] | +38.3 [35.3, 41.2] |
+| GSM8K | 1 | clean | +0.3 [-0.4, 1.0] n.s. | -0.2 [-0.8, 0.5] n.s. | -1.7 [-2.8, -0.8] | -1.9 [-2.7, -1.1] | -2.3 [-3.3, -1.3] |
+| GSM8K | 1 | flips | +26.5 [23.9, 29.2] | +23.3 [20.7, 25.9] | +35.3 [32.4, 38.1] | +38.7 [35.7, 41.5] | +38.3 [35.3, 41.2] |
 | GSM8K | 1 | writing | +20.3 [17.7, 23.0] | +18.6 [16.0, 21.2] | +29.6 [26.8, 32.5] | +33.4 [30.6, 36.4] | +32.8 [29.9, 35.7] |
-| GSM8K | 1 | OCR | +7.4 [5.1, 9.9] | +6.8 [4.5, 9.1] | +15.8 [13.3, 18.4] | +23.1 [20.5, 25.7] | +22.8 [20.2, 25.6] |
+| GSM8K | 1 | OCR | +7.4 [5.1, 9.9] | +6.8 [4.5, 9.1] | +15.8 [13.3, 18.4] | +23.0 [20.5, 25.7] | +22.8 [20.2, 25.6] |
 | GSM8K | 2 | clean | +0.5 [-0.6, 1.5] n.s. | +0.4 [-0.7, 1.4] n.s. | -1.8 [-3.2, -0.5] | -0.5 [-1.5, 0.5] n.s. | -0.8 [-1.9, 0.3] n.s. |
 | GSM8K | 2 | flips | +21.2 [18.6, 23.9] | +18.0 [15.5, 20.6] | +31.9 [29.0, 34.8] | +37.6 [34.6, 40.5] | +37.0 [34.0, 40.0] |
-| GSM8K | 2 | writing | +13.8 [11.2, 16.4] | +13.0 [10.7, 15.5] | +28.3 [25.5, 31.1] | +32.1 [29.3, 35.0] | +31.9 [29.1, 34.7] |
-| GSM8K | 2 | OCR | +5.0 [2.6, 7.3] | +5.0 [2.7, 7.2] | +13.3 [10.5, 16.0] | +21.7 [18.8, 24.5] | +21.1 [18.3, 23.9] |
+| GSM8K | 2 | writing | +13.8 [11.2, 16.5] | +13.0 [10.7, 15.5] | +28.3 [25.5, 31.1] | +32.1 [29.3, 35.0] | +31.9 [29.1, 34.7] |
+| GSM8K | 2 | OCR | +5.0 [2.7, 7.4] | +5.0 [2.7, 7.2] | +13.3 [10.5, 16.0] | +21.7 [18.8, 24.5] | +21.1 [18.3, 23.9] |
 | CSQA | 1 | clean | -0.2 [-0.6, 0.0] n.s. | +0.0 [0.0, 0.0] n.s. | -1.1 [-2.1, -0.2] | -0.1 [-0.5, 0.2] n.s. | -0.1 [-0.6, 0.4] n.s. |
 | CSQA | 1 | flips | +10.2 [7.0, 13.3] | +8.5 [5.6, 11.5] | +18.1 [14.9, 21.2] | +27.6 [24.2, 31.0] | +27.5 [24.1, 30.9] |
 | CSQA | 1 | writing | +10.5 [7.4, 13.5] | +5.6 [2.6, 8.6] | +16.1 [12.9, 19.2] | +23.8 [20.4, 27.1] | +23.4 [20.1, 26.8] |
 | CSQA | 1 | OCR | +3.2 [0.4, 6.1] | +2.2 [-0.4, 4.8] n.s. | +9.6 [6.4, 12.7] | +16.7 [13.5, 19.9] | +16.2 [13.0, 19.5] |
 | CSQA | 2 | clean | -0.4 [-1.1, 0.3] n.s. | -0.4 [-1.1, 0.2] n.s. | -0.3 [-1.5, 0.9] n.s. | +0.4 [-0.2, 1.0] n.s. | +0.0 [-0.6, 0.6] n.s. |
-| CSQA | 2 | flips | +8.2 [5.1, 11.3] | +8.3 [5.3, 11.1] | +17.9 [14.4, 21.1] | +25.2 [21.8, 28.8] | +26.0 [22.5, 29.4] |
-| CSQA | 2 | writing | +9.7 [6.7, 12.6] | +6.5 [3.7, 9.4] | +16.2 [12.9, 19.5] | +25.6 [22.3, 29.0] | +25.5 [22.0, 28.8] |
+| CSQA | 2 | flips | +8.2 [5.1, 11.3] | +8.3 [5.3, 11.1] | +17.9 [14.4, 21.1] | +25.2 [21.8, 28.7] | +26.0 [22.5, 29.4] |
+| CSQA | 2 | writing | +9.7 [6.7, 12.6] | +6.6 [3.7, 9.4] | +16.2 [12.9, 19.5] | +25.6 [22.3, 29.0] | +25.5 [22.0, 28.8] |
 | CSQA | 2 | OCR | +2.2 [-0.6, 4.8] n.s. | +0.5 [-2.1, 3.0] n.s. | +7.0 [3.9, 10.1] | +15.0 [11.8, 18.2] | +15.0 [11.8, 18.2] |
 
 ### Variant minus full decoder
@@ -76,20 +78,20 @@ LoRA is the noise-trained plain LoRA, per-item mean over three seeds.
 |---|---|---|---|---|---|---|
 | GSM8K | 1 | clean | +2.6 [1.5, 3.6] | +2.1 [1.0, 3.3] | +0.5 [-0.6, 1.7] n.s. | +0.4 [-0.7, 1.4] n.s. |
 | GSM8K | 1 | flips | -11.8 [-14.4, -9.2] | -15.0 [-17.7, -12.4] | -3.0 [-4.8, -1.1] | +0.4 [-1.0, 1.8] n.s. |
-| GSM8K | 1 | writing | -12.5 [-14.9, -10.0] | -14.2 [-16.7, -11.8] | -3.2 [-5.1, -1.3] | +0.6 [-0.9, 2.1] n.s. |
+| GSM8K | 1 | writing | -12.5 [-14.9, -10.0] | -14.3 [-16.7, -11.8] | -3.2 [-5.1, -1.3] | +0.6 [-0.9, 2.1] n.s. |
 | GSM8K | 1 | OCR | -15.4 [-18.0, -12.7] | -16.0 [-18.7, -13.3] | -7.0 [-9.1, -4.9] | +0.2 [-1.5, 2.0] n.s. |
-| GSM8K | 2 | clean | +1.2 [-0.1, 2.5] n.s. | +1.1 [-0.1, 2.4] n.s. | -1.1 [-2.4, 0.3] n.s. | +0.2 [-0.8, 1.3] n.s. |
-| GSM8K | 2 | flips | -15.8 [-18.4, -13.0] | -18.9 [-21.7, -16.2] | -5.1 [-7.0, -3.2] | +0.6 [-1.0, 2.2] n.s. |
+| GSM8K | 2 | clean | +1.2 [-0.1, 2.5] n.s. | +1.1 [-0.2, 2.4] n.s. | -1.1 [-2.4, 0.3] n.s. | +0.2 [-0.8, 1.3] n.s. |
+| GSM8K | 2 | flips | -15.8 [-18.4, -13.0] | -19.0 [-21.7, -16.2] | -5.1 [-7.1, -3.2] | +0.6 [-1.0, 2.2] n.s. |
 | GSM8K | 2 | writing | -18.1 [-20.8, -15.5] | -18.9 [-21.5, -16.2] | -3.6 [-5.5, -1.7] | +0.2 [-1.2, 1.7] n.s. |
-| GSM8K | 2 | OCR | -16.1 [-18.7, -13.4] | -16.1 [-18.6, -13.4] | -7.8 [-9.9, -5.8] | +0.6 [-1.1, 2.4] n.s. |
+| GSM8K | 2 | OCR | -16.1 [-18.7, -13.4] | -16.1 [-18.7, -13.4] | -7.8 [-9.9, -5.8] | +0.6 [-1.1, 2.4] n.s. |
 | CSQA | 1 | clean | -0.2 [-0.7, 0.4] n.s. | +0.1 [-0.4, 0.6] n.s. | -1.1 [-2.0, -0.1] | +0.0 [-0.5, 0.5] n.s. |
 | CSQA | 1 | flips | -17.3 [-20.2, -14.4] | -19.0 [-22.0, -16.0] | -9.4 [-11.8, -7.0] | +0.1 [-1.0, 1.1] n.s. |
 | CSQA | 1 | writing | -12.9 [-15.9, -10.0] | -17.9 [-21.0, -14.7] | -7.4 [-9.6, -5.2] | +0.3 [-0.7, 1.4] n.s. |
-| CSQA | 1 | OCR | -13.0 [-16.1, -9.9] | -14.0 [-17.1, -10.9] | -6.6 [-9.2, -4.0] | +0.5 [-1.1, 2.0] n.s. |
+| CSQA | 1 | OCR | -13.0 [-16.1, -9.9] | -14.0 [-17.1, -10.9] | -6.6 [-9.3, -4.0] | +0.5 [-1.1, 2.0] n.s. |
 | CSQA | 2 | clean | -0.4 [-1.2, 0.4] n.s. | -0.4 [-1.2, 0.4] n.s. | -0.3 [-1.6, 0.9] n.s. | +0.4 [-0.1, 1.0] n.s. |
-| CSQA | 2 | flips | -17.8 [-20.8, -14.7] | -17.7 [-21.0, -14.4] | -8.1 [-10.7, -5.7] | -0.7 [-2.0, 0.6] n.s. |
-| CSQA | 2 | writing | -15.8 [-18.8, -12.8] | -18.9 [-21.9, -15.8] | -9.2 [-11.6, -6.9] | +0.2 [-1.1, 1.3] n.s. |
-| CSQA | 2 | OCR | -12.8 [-15.9, -9.7] | -14.5 [-17.5, -11.5] | -7.9 [-10.7, -5.2] | +0.0 [-1.8, 1.8] n.s. |
+| CSQA | 2 | flips | -17.8 [-20.8, -14.7] | -17.7 [-21.0, -14.4] | -8.1 [-10.6, -5.7] | -0.7 [-2.0, 0.6] n.s. |
+| CSQA | 2 | writing | -15.8 [-18.8, -12.8] | -18.9 [-21.9, -15.8] | -9.3 [-11.6, -6.9] | +0.2 [-1.1, 1.3] n.s. |
+| CSQA | 2 | OCR | -12.8 [-15.9, -9.7] | -14.5 [-17.5, -11.5] | -7.9 [-10.6, -5.2] | +0.0 [-1.8, 1.8] n.s. |
 
 ### Variant minus the three-seed noise-trained LoRA
 
@@ -101,13 +103,13 @@ LoRA is the noise-trained plain LoRA, per-item mean over three seeds.
 | GSM8K | 1 | OCR | -8.4 [-10.8, -6.0] | -1.2 [-3.5, 1.2] n.s. | -1.4 [-3.9, 1.1] n.s. |
 | GSM8K | 2 | clean | -5.1 [-7.2, -3.0] | -3.8 [-5.9, -1.7] | -4.0 [-6.1, -1.9] |
 | GSM8K | 2 | flips | +7.5 [5.1, 10.0] | +13.2 [10.8, 15.6] | +12.6 [10.1, 15.1] |
-| GSM8K | 2 | writing | +4.5 [2.0, 6.9] | +8.3 [5.9, 10.8] | +8.1 [5.7, 10.6] |
+| GSM8K | 2 | writing | +4.4 [2.0, 6.9] | +8.3 [5.9, 10.8] | +8.1 [5.7, 10.6] |
 | GSM8K | 2 | OCR | -6.3 [-8.6, -4.0] | +2.1 [-0.2, 4.5] n.s. | +1.5 [-0.8, 3.9] n.s. |
 | CSQA | 1 | clean | -8.0 [-10.5, -5.6] | -6.9 [-9.3, -4.6] | -6.9 [-9.3, -4.6] |
 | CSQA | 1 | flips | -9.4 [-12.3, -6.5] | +0.1 [-2.8, 3.0] n.s. | +0.0 [-2.9, 2.9] n.s. |
-| CSQA | 1 | writing | -9.8 [-12.6, -6.9] | -2.0 [-4.8, 0.7] n.s. | -2.4 [-5.1, 0.4] n.s. |
+| CSQA | 1 | writing | -9.7 [-12.6, -6.9] | -2.0 [-4.8, 0.7] n.s. | -2.4 [-5.1, 0.4] n.s. |
 | CSQA | 1 | OCR | -15.2 [-18.2, -12.0] | -8.0 [-10.9, -5.2] | -8.5 [-11.4, -5.7] |
-| CSQA | 2 | clean | -1.7 [-4.3, 0.9] n.s. | -1.0 [-3.5, 1.6] n.s. | -1.4 [-3.9, 1.2] n.s. |
+| CSQA | 2 | clean | -1.7 [-4.3, 0.9] n.s. | -1.0 [-3.5, 1.6] n.s. | -1.4 [-3.8, 1.2] n.s. |
 | CSQA | 2 | flips | -3.1 [-6.2, -0.1] | +4.2 [1.3, 7.2] | +5.0 [2.0, 7.9] |
 | CSQA | 2 | writing | -4.3 [-7.3, -1.3] | +5.2 [2.3, 7.9] | +5.0 [2.1, 7.8] |
 | CSQA | 2 | OCR | -10.2 [-13.3, -7.1] | -2.2 [-5.1, 0.6] n.s. | -2.2 [-5.1, 0.7] n.s. |
@@ -119,17 +121,17 @@ Recovered is (variant - pipeline) / (print - pipeline), with print 83.0 (GSM8K) 
 | Data | Gr. | Input | recovered a / b / c / d / e | share of (e) minus (a): b / c / d |
 |---|---|---|---|---|
 | GSM8K | 1 | flips | 43 / 38 / 57 / 63 / 62 | -28 / 75 / 103 |
-| GSM8K | 1 | writing | 34 / 31 / 50 / 56 / 55 | -14 / 74 / 105 |
-| GSM8K | 1 | OCR | 13 / 12 / 28 / 41 / 40 | -4 / 55 / 102 |
-| GSM8K | 2 | flips | 35 / 30 / 53 / 62 / 62 | -20 / 68 / 104 |
+| GSM8K | 1 | writing | 34 / 31 / 50 / 56 / 55 | -14 / 75 / 105 |
+| GSM8K | 1 | OCR | 13 / 12 / 28 / 41 / 40 | -4 / 55 / 101 |
+| GSM8K | 2 | flips | 35 / 30 / 53 / 63 / 62 | -20 / 68 / 104 |
 | GSM8K | 2 | writing | 23 / 22 / 48 / 54 / 54 | -4 / 80 / 101 |
-| GSM8K | 2 | OCR | 9 / 9 / 24 / 40 / 39 | 0 / 51 / 104 |
-| CSQA | 1 | flips | 32 / 26 / 56 / 86 / 85 | -10 / 46 / 100 |
-| CSQA | 1 | writing | 36 / 19 / 54 / 80 / 79 | -38 / 43 / 102 |
-| CSQA | 1 | OCR | 11 / 8 / 34 / 60 / 58 | -8 / 49 / 104 |
+| GSM8K | 2 | OCR | 9 / 9 / 25 / 40 / 39 | 0 / 51 / 104 |
+| CSQA | 1 | flips | 32 / 26 / 56 / 86 / 85 | -10 / 45 / 100 |
+| CSQA | 1 | writing | 35 / 19 / 54 / 80 / 79 | -38 / 43 / 103 |
+| CSQA | 1 | OCR | 11 / 8 / 34 / 59 / 58 | -8 / 49 / 104 |
 | CSQA | 2 | flips | 26 / 26 / 57 / 80 / 82 | 0 / 54 / 96 |
-| CSQA | 2 | writing | 31 / 21 / 52 / 83 / 82 | -20 / 42 / 101 |
-| CSQA | 2 | OCR | 8 / 2 / 27 / 58 / 58 | -14 / 38 / 100 |
+| CSQA | 2 | writing | 31 / 21 / 52 / 83 / 82 | -20 / 41 / 101 |
+| CSQA | 2 | OCR | 8 / 2 / 27 / 58 / 58 | -13 / 38 / 100 |
 
 - The LLM prior alone reaches 96% to 105% of the full decoder's gain over the reader. The braille prior alone reaches 51% to 80% on GSM8K and 38% to 54% on CommonsenseQA.
 - On dev words the braille prior added 1.2 points on top of the LLM (93.2 to 94.4, per-word rescoring; 0.0 to 1.0 with joint decoding). On test QA that difference is not visible: (d) minus (e) averages +0.25 over the 16 cells.
@@ -203,8 +205,8 @@ Dev: 500 GSM8K and 500 CommonsenseQA questions from the train splits (seed `nc-q
 
 | Detector | G1 rule | G1 dev / test balanced accuracy | G2 rule | G2 dev / test balanced accuracy |
 |---|---|---|---|---|
-| cell LM mean log-probability per cell | noisy if < -2.0518 | 73.5 / 72.0 | noisy if < -1.2978 | 66.1 / 65.8 |
-| liblouis round-trip mismatch share | noisy if > 0.0042 | 88.7 / 88.9 | noisy if > 0.0042 | 82.6 / 82.2 |
+| cell LM mean log-probability per cell | noisy if < -2.0518 | 73.5 / 72.1 | noisy if < -1.2978 | 66.1 / 65.8 |
+| liblouis round-trip mismatch share | noisy if > 0.0042 | 88.6 / 88.9 | noisy if > 0.0042 | 82.6 / 82.2 |
 | reader against liblouis disagreement share | noisy if > 0.0136 | 97.2 / 97.2 | noisy if > 0.0200 | 90.4 / 90.3 |
 | logistic combination of the three | noisy if > -1.2745 | 96.7 / 96.8 | noisy if > -0.8824 | 91.1 / 91.2 |
 
@@ -220,18 +222,18 @@ Test inputs: the stored clean, 10% flips, 5 and 10% writing and OCR files, plus 
 
 | Input | Changed questions, G1 / G2 | Judged noisy %, G1 | Missed %, G1 | False alarms, G1 | Judged noisy %, G2 | Missed %, G2 | False alarms, G2 |
 |---|---|---|---|---|---|---|---|
-| clean | 0 / 0 | 1.6 |  | 42 of 2540 | 9.7 |  | 247 of 2540 |
+| clean | 0 / 0 | 1.7 |  | 42 of 2540 | 9.7 |  | 247 of 2540 |
 | 2% flips | 2374 / 2269 | 87.8 | 6.2 (147) | 4 of 166 | 76.0 | 16.1 (366) | 28 of 271 |
 | 5% flips | 2538 / 2528 | 99.1 | 0.8 (20) | 0 of 2 | 96.7 | 2.9 (74) | 1 of 12 |
 | 10% flips | 2539 / 2540 | 100.0 | 0.0 (0) | 0 of 1 | 99.8 | 0.2 (6) | 0 of 0 |
 | 2% writing | 2327 / 2236 | 83.9 | 8.5 (198) | 2 of 213 | 72.9 | 18.4 (411) | 27 of 304 |
 | 5% writing | 2533 / 2519 | 98.7 | 1.0 (26) | 0 of 7 | 95.3 | 3.9 (99) | 0 of 21 |
 | 10% writing | 2540 / 2539 | 100.0 | 0.0 (1) | 0 of 0 | 99.8 | 0.2 (4) | 0 of 1 |
-| 2% OCR | 2364 / 2247 | 77.4 | 17.0 (402) | 4 of 176 | 64.5 | 28.2 (634) | 24 of 293 |
+| 2% OCR | 2364 / 2247 | 77.4 | 17.0 (402) | 4 of 176 | 64.4 | 28.2 (634) | 24 of 293 |
 | 5% OCR | 2533 / 2527 | 96.0 | 3.7 (94) | 0 of 7 | 92.4 | 7.2 (181) | 1 of 13 |
 | 10% OCR | 2539 / 2540 | 99.7 | 0.2 (6) | 0 of 1 | 99.1 | 0.9 (24) | 0 of 0 |
 
-False-positive rate on clean input: 1.6% (Grade 1) and 9.7% (Grade 2). Overall test balanced accuracy 97.2% and 91.2%, equal to dev.
+False-positive rate on clean input: 1.7% (Grade 1) and 9.7% (Grade 2). Overall test balanced accuracy 97.2% and 91.2%, equal to dev.
 
 ### End to end (rules if judged clean, full decoder otherwise)
 
@@ -244,28 +246,28 @@ From the stored per-item answers; no new answering. "Oracle gate" routes by the 
 | 1 | GSM8K | writing | 23.5 | 56.3 | 56.3 | 100.0 | +32.8 [29.9, 35.7] | +0.0 [0.0, 0.0] n.s. | 56.3 |
 | 1 | GSM8K | OCR | 26.6 | 49.4 | 49.4 | 99.8 | +22.8 [20.2, 25.6] | +0.0 [0.0, 0.0] n.s. | 49.4 |
 | 1 | CSQA | clean | 68.1 | 68.0 | 68.1 | 2.1 | +0.0 [0.0, 0.0] n.s. | +0.1 [-0.4, 0.6] n.s. | 68.1 |
-| 1 | CSQA | flips | 36.0 | 63.5 | 63.5 | 100.0 | +27.5 [24.1, 30.9] | +0.0 [0.0, 0.0] n.s. | 63.5 |
+| 1 | CSQA | flips | 36.0 | 63.6 | 63.6 | 100.0 | +27.5 [24.1, 30.9] | +0.0 [0.0, 0.0] n.s. | 63.6 |
 | 1 | CSQA | writing | 38.7 | 62.2 | 62.2 | 99.9 | +23.4 [20.1, 26.8] | +0.0 [0.0, 0.0] n.s. | 62.2 |
-| 1 | CSQA | OCR | 40.2 | 56.4 | 56.4 | 99.7 | +16.1 [12.9, 19.3] | -0.1 [-0.2, 0.0] n.s. | 56.4 |
-| 2 | GSM8K | clean | 80.7 | 80.0 | 80.9 | 10.8 | +0.1 [-0.4, 0.7] n.s. | +0.9 [0.0, 1.9] n.s. | 80.7 |
+| 1 | CSQA | OCR | 40.2 | 56.4 | 56.3 | 99.7 | +16.1 [12.9, 19.3] | -0.1 [-0.2, 0.0] n.s. | 56.4 |
+| 2 | GSM8K | clean | 80.7 | 80.0 | 80.9 | 10.8 | +0.2 [-0.4, 0.7] n.s. | +0.9 [0.0, 1.9] n.s. | 80.7 |
 | 2 | GSM8K | flips | 22.9 | 59.9 | 59.9 | 99.8 | +37.0 [34.0, 40.0] | +0.0 [0.0, 0.0] n.s. | 59.9 |
 | 2 | GSM8K | writing | 23.5 | 55.4 | 55.4 | 99.8 | +31.9 [29.1, 34.7] | +0.0 [0.0, 0.0] n.s. | 55.4 |
-| 2 | GSM8K | OCR | 29.0 | 50.0 | 49.9 | 99.2 | +20.9 [18.1, 23.7] | -0.1 [-0.5, 0.1] n.s. | 50.0 |
+| 2 | GSM8K | OCR | 29.0 | 50.0 | 49.9 | 99.2 | +20.9 [18.1, 23.7] | -0.2 [-0.5, 0.2] n.s. | 50.0 |
 | 2 | CSQA | clean | 68.1 | 68.1 | 68.1 | 8.5 | +0.0 [-0.2, 0.2] n.s. | +0.0 [-0.5, 0.5] n.s. | 68.1 |
-| 2 | CSQA | flips | 36.8 | 62.7 | 62.6 | 99.8 | +25.9 [22.4, 29.3] | -0.1 [-0.2, 0.0] n.s. | 62.7 |
-| 2 | CSQA | writing | 37.4 | 62.8 | 62.8 | 99.8 | +25.5 [22.1, 28.8] | +0.0 [-0.2, 0.2] n.s. | 62.8 |
+| 2 | CSQA | flips | 36.8 | 62.7 | 62.7 | 99.8 | +25.9 [22.4, 29.3] | -0.1 [-0.2, 0.0] n.s. | 62.7 |
+| 2 | CSQA | writing | 37.3 | 62.8 | 62.8 | 99.8 | +25.5 [22.1, 28.8] | +0.0 [-0.2, 0.2] n.s. | 62.8 |
 | 2 | CSQA | OCR | 42.3 | 57.2 | 56.8 | 98.9 | +14.5 [11.3, 17.6] | -0.5 [-0.9, -0.2] | 57.2 |
 
 - **Clean:** the gated system is level with the pipeline in all four cells and 2.2 points above the decoder on Grade 1 GSM8K. Grade 2 GSM8K gains 0.9 over the decoder, interval [0.0, 1.9].
-- **10% noise:** identical to the decoder or 0.1 below in 11 of 12 cells. The one significant loss is Grade 2 CommonsenseQA under OCR noise, -0.5 [-0.9, -0.2]: 24 noisy questions were sent to liblouis.
+- **10% noise:** identical to the decoder or at most 0.2 below in 11 of 12 cells. The one significant loss is Grade 2 CommonsenseQA under OCR noise, -0.5 [-0.9, -0.2]: 24 noisy questions were sent to liblouis.
 - In Grade 2 the 9.7% false alarms on clean input are harmless: those questions go to the decoder, which answers them as well as the pipeline does.
 
 The same gate in front of variant (c) gives a system with no LLM in reading at all:
 
 | Gr. | Data | Input | Pipeline | Decoder | Gated | To decoder % | Gated minus pipeline | Gated minus decoder | Oracle gate |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | GSM8K | clean | 81.5 | 79.8 | 81.3 | 1.2 | -0.1 [-0.4, 0.0] n.s. | +1.6 [0.6, 2.6] | 81.5 |
-| 1 | GSM8K | flips | 21.2 | 56.6 | 56.6 | 99.9 | +35.3 [32.5, 38.1] | +0.0 [0.0, 0.0] n.s. | 56.6 |
+| 1 | GSM8K | clean | 81.5 | 79.8 | 81.3 | 1.2 | -0.2 [-0.4, 0.0] n.s. | +1.6 [0.6, 2.6] | 81.5 |
+| 1 | GSM8K | flips | 21.2 | 56.6 | 56.6 | 99.9 | +35.3 [32.4, 38.1] | +0.0 [0.0, 0.0] n.s. | 56.6 |
 | 1 | GSM8K | writing | 23.5 | 53.1 | 53.1 | 100.0 | +29.6 [26.8, 32.5] | +0.0 [0.0, 0.0] n.s. | 53.1 |
 | 1 | GSM8K | OCR | 26.6 | 42.5 | 42.5 | 99.8 | +15.8 [13.3, 18.4] | +0.0 [0.0, 0.0] n.s. | 42.5 |
 | 1 | CSQA | clean | 68.1 | 66.9 | 68.0 | 2.1 | -0.1 [-0.2, 0.0] n.s. | +1.1 [0.2, 2.0] | 68.1 |
@@ -278,7 +280,7 @@ The same gate in front of variant (c) gives a system with no LLM in reading at a
 | 2 | GSM8K | OCR | 29.0 | 42.2 | 42.0 | 99.2 | +13.0 [10.4, 15.7] | -0.2 [-0.6, 0.1] n.s. | 42.2 |
 | 2 | CSQA | clean | 68.1 | 67.7 | 68.2 | 8.5 | +0.2 [-0.3, 0.7] n.s. | +0.5 [-0.6, 1.6] n.s. | 68.1 |
 | 2 | CSQA | flips | 36.8 | 54.6 | 54.6 | 99.8 | +17.9 [14.4, 21.1] | +0.0 [0.0, 0.0] n.s. | 54.6 |
-| 2 | CSQA | writing | 37.4 | 53.6 | 53.6 | 99.8 | +16.2 [12.8, 19.5] | +0.0 [-0.2, 0.2] n.s. | 53.6 |
+| 2 | CSQA | writing | 37.3 | 53.6 | 53.6 | 99.8 | +16.2 [12.8, 19.5] | +0.0 [-0.2, 0.2] n.s. | 53.6 |
 | 2 | CSQA | OCR | 42.3 | 49.3 | 49.1 | 98.9 | +6.8 [3.7, 9.8] | -0.2 [-0.6, 0.0] n.s. | 49.3 |
 
 ## Not done, and what did not work
@@ -325,7 +327,7 @@ Setting as above: Qwen3-1.7B answers at 8192 tokens, reader seed 0, paired boots
 
 - **Inputs** (`scripts/nc_curve_inputs.py`, `data/curve_inputs`): flips at 2 and 5% and writing and OCR noise at 5% already existed (`data/phaseA`, `data/v2inputs`) and are linked. Writing and OCR noise at 2% was generated with the code and seed scheme of `scripts/v2_build_inputs.py`; the same code at 5% reproduces the stored files exactly. The Braille ASCII form for the LoRA was written for the four writing and OCR conditions. All 24 braille files were checked, span for span, against the items the gate features were computed on.
 - **Decoder:** new decodes for the six conditions, both grades (`scripts/nc_ablation_decode.py --variants e`, which reproduced the stored full-decoder outputs on 1,600 questions above), answered with the existing command.
-- **Pipeline:** new answers for flips at 2 and 5% and writing and OCR noise at 2%; 5% writing and OCR reused from `exp/v2llm/print_pipe`. Phase A has pipeline answers for flips at 2 and 5% (`exp/phaseA/qwen3-1.7b-8k`), but they come from older answering code that scores clean CommonsenseQA at 47.4 where the current pipeline run has 68.1, so they were not used.
+- **Pipeline:** new answers for flips at 2 and 5% and writing and OCR noise at 2%; 5% writing and OCR reused from `exp/v2llm/print_pipe`. Phase A has pipeline answers for flips at 2 and 5% (`exp/phaseA/qwen3-1.7b-8k`), made with the same code and prompts. Its stored clean CommonsenseQA score of 47.4 is exact-match scoring; the choice-scored value of the same answers is 68.1 (`csqa_choice.json`). Those answers were usable. The re-answering here is a second valid run, and the two differ by run-to-run variation (GSM8K at 2 and 5% flips: 61.9 / 41.8 and 63.6 / 40.3 in Phase A against 61.4 / 41.6 and 63.7 / 40.1 here).
 - **LoRA:** new answers for the six conditions with each of the six models (`exp/phaseC/g{1,2}_plainnz_lora_s{0,1,2}/eval_curve`), same command as their existing evals.
 - 0 and 10% are the existing answers.
 
@@ -344,7 +346,7 @@ The last column is the share of questions whose braille differs from the clean b
 | GSM8K | 1 | writing | 10% | 23.5 | 56.3 | 56.3 | 51.1 | 0.0% (0 of 1319) |
 | GSM8K | 1 | OCR | 2% | 64.5 | 72.4 | 72.6 | 78.0 | 13.2% (168 of 1272) |
 | GSM8K | 1 | OCR | 5% | 42.4 | 60.0 | 60.1 | 64.4 | 1.5% (20 of 1318) |
-| GSM8K | 1 | OCR | 10% | 26.6 | 49.4 | 49.4 | 50.8 | 0.1% (2 of 1318) |
+| GSM8K | 1 | OCR | 10% | 26.6 | 49.4 | 49.4 | 50.8 | 0.2% (2 of 1318) |
 | GSM8K | 2 | clean | 0% | 80.7 | 80.0 | 80.9 | 84.0 | none changed |
 | GSM8K | 2 | flips | 2% | 63.7 | 75.9 | 75.7 | 76.9 | 19.2% (235 of 1221) |
 | GSM8K | 2 | flips | 5% | 40.1 | 68.4 | 68.2 | 64.1 | 2.9% (38 of 1313) |
@@ -358,22 +360,22 @@ The last column is the share of questions whose braille differs from the clean b
 | CSQA | 1 | clean | 0% | 68.1 | 68.0 | 68.1 | 74.9 | none changed |
 | CSQA | 1 | flips | 2% | 59.5 | 67.6 | 66.7 | 73.2 | 8.2% (90 of 1096) |
 | CSQA | 1 | flips | 5% | 47.7 | 65.5 | 65.6 | 70.5 | 1.2% (15 of 1220) |
-| CSQA | 1 | flips | 10% | 36.0 | 63.5 | 63.5 | 63.5 | 0.0% (0 of 1221) |
+| CSQA | 1 | flips | 10% | 36.0 | 63.6 | 63.6 | 63.5 | 0.0% (0 of 1221) |
 | CSQA | 1 | writing | 2% | 60.3 | 66.5 | 66.6 | 74.0 | 11.1% (120 of 1077) |
 | CSQA | 1 | writing | 5% | 49.0 | 65.7 | 65.5 | 70.7 | 1.6% (20 of 1214) |
 | CSQA | 1 | writing | 10% | 38.7 | 62.2 | 62.2 | 64.5 | 0.1% (1 of 1221) |
 | CSQA | 1 | OCR | 2% | 62.1 | 66.8 | 66.5 | 73.7 | 21.4% (234 of 1092) |
-| CSQA | 1 | OCR | 5% | 54.5 | 63.1 | 62.6 | 71.0 | 6.1% (74 of 1215) |
-| CSQA | 1 | OCR | 10% | 40.2 | 56.4 | 56.4 | 65.0 | 0.3% (4 of 1221) |
+| CSQA | 1 | OCR | 5% | 54.5 | 63.1 | 62.7 | 71.0 | 6.1% (74 of 1215) |
+| CSQA | 1 | OCR | 10% | 40.2 | 56.4 | 56.3 | 64.9 | 0.3% (4 of 1221) |
 | CSQA | 2 | clean | 0% | 68.1 | 68.1 | 68.1 | 69.4 | none changed |
 | CSQA | 2 | flips | 2% | 59.1 | 67.6 | 66.5 | 68.2 | 12.5% (131 of 1048) |
 | CSQA | 2 | flips | 5% | 46.7 | 65.8 | 65.6 | 63.8 | 3.0% (36 of 1215) |
-| CSQA | 2 | flips | 10% | 36.8 | 62.7 | 62.6 | 57.8 | 0.2% (3 of 1221) |
+| CSQA | 2 | flips | 10% | 36.8 | 62.7 | 62.7 | 57.8 | 0.2% (3 of 1221) |
 | CSQA | 2 | writing | 2% | 61.3 | 68.1 | 67.3 | 67.0 | 15.5% (156 of 1004) |
 | CSQA | 2 | writing | 5% | 49.6 | 65.6 | 65.4 | 65.6 | 4.4% (53 of 1205) |
-| CSQA | 2 | writing | 10% | 37.4 | 62.8 | 62.8 | 57.8 | 0.2% (3 of 1221) |
+| CSQA | 2 | writing | 10% | 37.3 | 62.8 | 62.8 | 57.8 | 0.2% (3 of 1221) |
 | CSQA | 2 | OCR | 2% | 61.2 | 67.1 | 65.6 | 68.2 | 22.0% (227 of 1032) |
-| CSQA | 2 | OCR | 5% | 52.8 | 65.0 | 64.7 | 66.2 | 7.0% (85 of 1213) |
+| CSQA | 2 | OCR | 5% | 52.8 | 64.9 | 64.7 | 66.2 | 7.0% (85 of 1213) |
 | CSQA | 2 | OCR | 10% | 42.3 | 57.2 | 56.8 | 59.5 | 1.1% (13 of 1221) |
 
 ### Paired intervals
@@ -384,41 +386,41 @@ The last column is the share of questions whose braille differs from the clean b
 | GSM8K | 1 | flips | 2% | +13.7 [11.1, 16.4] | -0.4 [-0.8, 0.1] n.s. | +14.1 [11.5, 16.8] | -3.4 [-5.6, -1.2] | -3.0 [-5.2, -0.8] |
 | GSM8K | 1 | flips | 5% | +27.6 [24.7, 30.6] | +0.1 [0.0, 0.2] n.s. | +27.5 [24.6, 30.5] | +1.0 [-1.3, 3.4] n.s. | +0.9 [-1.4, 3.3] n.s. |
 | GSM8K | 1 | flips | 10% | +38.3 [35.3, 41.2] | +0.0 [0.0, 0.0] n.s. | +38.3 [35.3, 41.2] | +8.5 [6.0, 10.9] | +8.5 [6.0, 10.9] |
-| GSM8K | 1 | writing | 2% | +11.2 [8.8, 13.7] | -0.2 [-0.8, 0.4] n.s. | +11.4 [8.9, 13.9] | -4.3 [-6.4, -2.2] | -4.0 [-6.2, -1.9] |
+| GSM8K | 1 | writing | 2% | +11.2 [8.8, 13.6] | -0.2 [-0.8, 0.4] n.s. | +11.4 [8.9, 13.9] | -4.3 [-6.4, -2.2] | -4.0 [-6.2, -1.9] |
 | GSM8K | 1 | writing | 5% | +23.1 [20.2, 26.1] | +0.0 [0.0, 0.0] n.s. | +23.1 [20.2, 26.1] | -0.8 [-3.0, 1.6] n.s. | -0.8 [-3.0, 1.6] n.s. |
 | GSM8K | 1 | writing | 10% | +32.8 [29.9, 35.7] | +0.0 [0.0, 0.0] n.s. | +32.8 [29.9, 35.7] | +5.2 [2.8, 7.6] | +5.2 [2.8, 7.6] |
 | GSM8K | 1 | OCR | 2% | +8.1 [5.8, 10.4] | +0.2 [-0.5, 1.1] n.s. | +7.9 [5.5, 10.4] | -5.3 [-7.6, -3.2] | -5.6 [-7.8, -3.4] |
-| GSM8K | 1 | OCR | 5% | +17.7 [14.9, 20.5] | +0.1 [0.0, 0.4] n.s. | +17.6 [14.8, 20.3] | -4.3 [-6.7, -2.0] | -4.5 [-6.8, -2.1] |
+| GSM8K | 1 | OCR | 5% | +17.7 [14.9, 20.5] | +0.2 [0.0, 0.4] n.s. | +17.6 [14.8, 20.3] | -4.3 [-6.6, -2.0] | -4.5 [-6.8, -2.1] |
 | GSM8K | 1 | OCR | 10% | +22.8 [20.2, 25.6] | +0.0 [0.0, 0.0] n.s. | +22.8 [20.2, 25.6] | -1.4 [-3.9, 1.1] n.s. | -1.4 [-3.9, 1.1] n.s. |
-| GSM8K | 2 | clean | 0% | +0.1 [-0.4, 0.7] n.s. | +0.9 [0.0, 1.9] n.s. | -0.8 [-1.9, 0.3] n.s. | -3.1 [-5.2, -1.0] | -4.0 [-6.1, -1.9] |
+| GSM8K | 2 | clean | 0% | +0.2 [-0.4, 0.7] n.s. | +0.9 [0.0, 1.9] n.s. | -0.8 [-1.9, 0.3] n.s. | -3.1 [-5.2, -1.0] | -4.0 [-6.1, -1.9] |
 | GSM8K | 2 | flips | 2% | +12.0 [9.6, 14.3] | -0.2 [-1.1, 0.7] n.s. | +12.2 [9.6, 14.8] | -1.2 [-3.4, 1.0] n.s. | -1.0 [-3.2, 1.2] n.s. |
-| GSM8K | 2 | flips | 5% | +28.1 [25.2, 31.0] | -0.1 [-0.6, 0.2] n.s. | +28.3 [25.4, 31.2] | +4.1 [1.8, 6.4] | +4.2 [2.0, 6.6] |
+| GSM8K | 2 | flips | 5% | +28.1 [25.2, 31.0] | -0.2 [-0.6, 0.2] n.s. | +28.3 [25.4, 31.2] | +4.1 [1.8, 6.4] | +4.2 [2.0, 6.6] |
 | GSM8K | 2 | flips | 10% | +37.0 [34.0, 40.0] | +0.0 [0.0, 0.0] n.s. | +37.0 [34.0, 40.0] | +12.6 [10.1, 15.1] | +12.6 [10.1, 15.1] |
 | GSM8K | 2 | writing | 2% | +11.3 [9.0, 13.6] | -1.1 [-2.0, -0.1] | +12.4 [9.9, 14.8] | -0.7 [-2.9, 1.6] n.s. | +0.4 [-1.8, 2.6] n.s. |
 | GSM8K | 2 | writing | 5% | +22.6 [19.8, 25.5] | -0.8 [-1.4, -0.4] | +23.4 [20.6, 26.3] | +3.4 [1.2, 5.7] | +4.3 [2.0, 6.5] |
 | GSM8K | 2 | writing | 10% | +31.9 [29.1, 34.7] | +0.0 [0.0, 0.0] n.s. | +31.9 [29.1, 34.7] | +8.1 [5.7, 10.6] | +8.1 [5.7, 10.6] |
 | GSM8K | 2 | OCR | 2% | +5.4 [3.5, 7.3] | -1.9 [-3.2, -0.6] | +7.3 [5.0, 9.6] | -5.9 [-8.1, -3.7] | -4.0 [-6.2, -1.8] |
-| GSM8K | 2 | OCR | 5% | +16.5 [14.0, 19.1] | -0.5 [-1.2, 0.1] n.s. | +17.1 [14.4, 19.8] | +1.3 [-1.2, 3.7] n.s. | +1.8 [-0.7, 4.3] n.s. |
-| GSM8K | 2 | OCR | 10% | +20.9 [18.1, 23.7] | -0.1 [-0.5, 0.1] n.s. | +21.1 [18.3, 23.9] | +1.4 [-1.0, 3.7] n.s. | +1.5 [-0.8, 3.9] n.s. |
-| CSQA | 1 | clean | 0% | +0.0 [0.0, 0.0] n.s. | +0.1 [-0.4, 0.6] n.s. | -0.1 [-0.6, 0.4] n.s. | -6.8 [-9.2, -4.5] | -6.9 [-9.3, -4.6] |
-| CSQA | 1 | flips | 2% | +7.1 [4.8, 9.4] | -0.9 [-1.6, -0.2] | +8.0 [5.7, 10.5] | -6.5 [-9.0, -4.1] | -5.7 [-8.1, -3.2] |
+| GSM8K | 2 | OCR | 5% | +16.5 [14.0, 19.1] | -0.5 [-1.2, 0.2] n.s. | +17.1 [14.4, 19.8] | +1.3 [-1.2, 3.7] n.s. | +1.8 [-0.7, 4.3] n.s. |
+| GSM8K | 2 | OCR | 10% | +20.9 [18.1, 23.7] | -0.2 [-0.5, 0.2] n.s. | +21.1 [18.3, 23.9] | +1.4 [-1.0, 3.7] n.s. | +1.5 [-0.8, 3.9] n.s. |
+| CSQA | 1 | clean | 0% | +0.0 [0.0, 0.0] n.s. | +0.1 [-0.4, 0.6] n.s. | -0.1 [-0.6, 0.4] n.s. | -6.9 [-9.2, -4.5] | -6.9 [-9.3, -4.6] |
+| CSQA | 1 | flips | 2% | +7.1 [4.8, 9.4] | -0.9 [-1.6, -0.2] | +8.0 [5.7, 10.5] | -6.6 [-9.0, -4.1] | -5.7 [-8.1, -3.2] |
 | CSQA | 1 | flips | 5% | +17.9 [15.0, 21.0] | +0.1 [-0.2, 0.5] n.s. | +17.9 [14.8, 21.0] | -4.9 [-7.5, -2.3] | -4.9 [-7.5, -2.3] |
 | CSQA | 1 | flips | 10% | +27.5 [24.1, 30.9] | +0.0 [0.0, 0.0] n.s. | +27.5 [24.1, 30.9] | +0.0 [-2.9, 2.9] n.s. | +0.0 [-2.9, 2.9] n.s. |
 | CSQA | 1 | writing | 2% | +6.3 [4.2, 8.4] | +0.1 [-0.6, 0.8] n.s. | +6.2 [4.0, 8.4] | -7.4 [-9.8, -5.0] | -7.5 [-9.9, -5.1] |
-| CSQA | 1 | writing | 5% | +16.5 [13.5, 19.6] | -0.2 [-0.5, 0.2] n.s. | +16.7 [13.6, 19.8] | -5.2 [-7.8, -2.7] | -5.0 [-7.6, -2.5] |
+| CSQA | 1 | writing | 5% | +16.5 [13.5, 19.6] | -0.2 [-0.5, 0.2] n.s. | +16.7 [13.6, 19.8] | -5.2 [-7.8, -2.7] | -5.1 [-7.6, -2.5] |
 | CSQA | 1 | writing | 10% | +23.4 [20.1, 26.8] | +0.0 [0.0, 0.0] n.s. | +23.4 [20.1, 26.8] | -2.4 [-5.1, 0.4] n.s. | -2.4 [-5.1, 0.4] n.s. |
-| CSQA | 1 | OCR | 2% | +4.4 [2.4, 6.5] | -0.3 [-1.2, 0.6] n.s. | +4.8 [2.5, 7.0] | -7.2 [-9.6, -4.8] | -6.9 [-9.2, -4.5] |
-| CSQA | 1 | OCR | 5% | +8.2 [5.5, 10.9] | -0.5 [-1.1, 0.0] n.s. | +8.7 [5.9, 11.4] | -8.3 [-11.0, -5.7] | -7.9 [-10.5, -5.3] |
-| CSQA | 1 | OCR | 10% | +16.1 [12.9, 19.3] | -0.1 [-0.2, 0.0] n.s. | +16.2 [13.0, 19.5] | -8.6 [-11.6, -5.8] | -8.5 [-11.4, -5.7] |
-| CSQA | 2 | clean | 0% | +0.0 [-0.2, 0.2] n.s. | +0.0 [-0.5, 0.5] n.s. | +0.0 [-0.6, 0.6] n.s. | -1.4 [-3.9, 1.2] n.s. | -1.4 [-3.9, 1.2] n.s. |
-| CSQA | 2 | flips | 2% | +7.4 [5.0, 9.8] | -1.1 [-1.8, -0.4] | +8.4 [6.0, 11.0] | -1.7 [-4.2, 0.9] n.s. | -0.6 [-3.1, 1.9] n.s. |
-| CSQA | 2 | flips | 5% | +18.9 [15.8, 22.0] | -0.2 [-0.5, 0.2] n.s. | +19.1 [16.0, 22.2] | +1.8 [-1.0, 4.5] n.s. | +1.9 [-0.8, 4.6] n.s. |
+| CSQA | 1 | OCR | 2% | +4.4 [2.4, 6.6] | -0.3 [-1.2, 0.6] n.s. | +4.8 [2.5, 7.0] | -7.2 [-9.6, -4.8] | -6.9 [-9.3, -4.5] |
+| CSQA | 1 | OCR | 5% | +8.2 [5.5, 10.9] | -0.5 [-1.1, 0.0] n.s. | +8.7 [5.9, 11.4] | -8.4 [-11.0, -5.7] | -7.9 [-10.5, -5.3] |
+| CSQA | 1 | OCR | 10% | +16.1 [12.9, 19.3] | -0.1 [-0.2, 0.0] n.s. | +16.2 [13.0, 19.5] | -8.6 [-11.5, -5.8] | -8.5 [-11.4, -5.7] |
+| CSQA | 2 | clean | 0% | +0.0 [-0.2, 0.2] n.s. | +0.0 [-0.5, 0.5] n.s. | +0.0 [-0.6, 0.6] n.s. | -1.4 [-3.9, 1.2] n.s. | -1.4 [-3.8, 1.2] n.s. |
+| CSQA | 2 | flips | 2% | +7.4 [5.0, 9.7] | -1.1 [-1.8, -0.4] | +8.4 [6.0, 11.0] | -1.7 [-4.2, 0.9] n.s. | -0.6 [-3.1, 1.9] n.s. |
+| CSQA | 2 | flips | 5% | +18.9 [15.8, 22.0] | -0.2 [-0.5, 0.2] n.s. | +19.1 [16.0, 22.2] | +1.8 [-1.0, 4.4] n.s. | +1.9 [-0.8, 4.6] n.s. |
 | CSQA | 2 | flips | 10% | +25.9 [22.4, 29.3] | -0.1 [-0.2, 0.0] n.s. | +26.0 [22.5, 29.4] | +4.9 [2.0, 7.8] | +5.0 [2.0, 7.9] |
-| CSQA | 2 | writing | 2% | +6.1 [4.0, 8.2] | -0.7 [-1.5, -0.1] | +6.8 [4.7, 9.0] | +0.3 [-2.2, 3.0] n.s. | +1.1 [-1.5, 3.7] n.s. |
+| CSQA | 2 | writing | 2% | +6.1 [4.0, 8.2] | -0.7 [-1.5, -0.1] | +6.8 [4.7, 9.0] | +0.4 [-2.2, 2.9] n.s. | +1.1 [-1.5, 3.7] n.s. |
 | CSQA | 2 | writing | 5% | +15.8 [12.9, 18.8] | -0.2 [-0.7, 0.3] n.s. | +16.0 [12.9, 18.9] | -0.2 [-2.9, 2.6] n.s. | -0.0 [-2.7, 2.8] n.s. |
 | CSQA | 2 | writing | 10% | +25.5 [22.1, 28.8] | +0.0 [-0.2, 0.2] n.s. | +25.5 [22.0, 28.8] | +5.0 [2.1, 7.8] | +5.0 [2.1, 7.8] |
 | CSQA | 2 | OCR | 2% | +4.4 [2.5, 6.5] | -1.5 [-2.5, -0.6] | +5.9 [3.7, 8.1] | -2.6 [-5.2, 0.1] n.s. | -1.1 [-3.7, 1.6] n.s. |
-| CSQA | 2 | OCR | 5% | +11.9 [9.2, 14.6] | -0.2 [-1.0, 0.5] n.s. | +12.1 [9.2, 14.9] | -1.5 [-4.3, 1.3] n.s. | -1.3 [-4.0, 1.5] n.s. |
+| CSQA | 2 | OCR | 5% | +11.9 [9.2, 14.6] | -0.2 [-1.0, 0.5] n.s. | +12.1 [9.3, 14.9] | -1.5 [-4.3, 1.3] n.s. | -1.3 [-4.0, 1.5] n.s. |
 | CSQA | 2 | OCR | 10% | +14.5 [11.3, 17.6] | -0.5 [-0.9, -0.2] | +15.0 [11.8, 18.2] | -2.7 [-5.7, 0.2] n.s. | -2.2 [-5.1, 0.7] n.s. |
 
 ### The noisy questions the gate sent to liblouis
@@ -557,67 +559,67 @@ Grade 2 seed 1 is an outlier on GSM8K print (81.9 against 89.4 and 88.2); its br
 | GSM8K | 2 | OCR | 2% | 75.0 | 75.5 | 74.5 | 71.0 | 69.1 | 86.5 |
 | GSM8K | 2 | OCR | 5% | 62.3 | 67.3 | 66.8 | 64.1 | 63.5 | 86.5 |
 | GSM8K | 2 | OCR | 10% | 48.5 | 53.3 | 53.3 | 50.0 | 49.9 | 86.5 |
-| CSQA | 1 | clean | 0% | 74.9 | 74.8 | 75.0 | 68.0 | 68.1 | 75.0 |
-| CSQA | 1 | flips | 2% | 73.2 | 74.6 | 74.5 | 67.6 | 66.7 | 75.0 |
+| CSQA | 1 | clean | 0% | 74.9 | 74.7 | 75.0 | 68.0 | 68.1 | 75.0 |
+| CSQA | 1 | flips | 2% | 73.2 | 74.6 | 74.4 | 67.6 | 66.7 | 75.0 |
 | CSQA | 1 | flips | 5% | 70.5 | 74.3 | 74.4 | 65.5 | 65.6 | 75.0 |
-| CSQA | 1 | flips | 10% | 63.5 | 72.8 | 72.8 | 63.5 | 63.5 | 75.0 |
-| CSQA | 1 | writing | 2% | 74.0 | 74.1 | 74.2 | 66.5 | 66.6 | 75.0 |
+| CSQA | 1 | flips | 10% | 63.5 | 72.8 | 72.8 | 63.6 | 63.6 | 75.0 |
+| CSQA | 1 | writing | 2% | 74.0 | 74.1 | 74.1 | 66.5 | 66.6 | 75.0 |
 | CSQA | 1 | writing | 5% | 70.7 | 73.5 | 73.4 | 65.7 | 65.5 | 75.0 |
 | CSQA | 1 | writing | 10% | 64.5 | 70.9 | 70.9 | 62.2 | 62.2 | 75.0 |
 | CSQA | 1 | OCR | 2% | 73.7 | 73.7 | 73.8 | 66.8 | 66.5 | 75.0 |
-| CSQA | 1 | OCR | 5% | 71.0 | 72.7 | 72.6 | 63.1 | 62.6 | 75.0 |
-| CSQA | 1 | OCR | 10% | 65.0 | 68.2 | 68.1 | 56.4 | 56.4 | 75.0 |
+| CSQA | 1 | OCR | 5% | 71.0 | 72.7 | 72.6 | 63.1 | 62.7 | 75.0 |
+| CSQA | 1 | OCR | 10% | 64.9 | 68.2 | 68.1 | 56.4 | 56.3 | 75.0 |
 | CSQA | 2 | clean | 0% | 69.4 | 75.7 | 76.0 | 68.1 | 68.1 | 75.8 |
 | CSQA | 2 | flips | 2% | 68.2 | 74.9 | 74.4 | 67.6 | 66.5 | 75.8 |
 | CSQA | 2 | flips | 5% | 63.8 | 74.3 | 74.1 | 65.8 | 65.6 | 75.8 |
-| CSQA | 2 | flips | 10% | 57.8 | 71.9 | 71.8 | 62.7 | 62.6 | 75.8 |
+| CSQA | 2 | flips | 10% | 57.8 | 71.9 | 71.8 | 62.7 | 62.7 | 75.8 |
 | CSQA | 2 | writing | 2% | 67.0 | 75.1 | 74.5 | 68.1 | 67.3 | 75.8 |
-| CSQA | 2 | writing | 5% | 65.6 | 74.5 | 74.3 | 65.6 | 65.4 | 75.8 |
-| CSQA | 2 | writing | 10% | 57.8 | 72.6 | 72.7 | 62.8 | 62.8 | 75.8 |
+| CSQA | 2 | writing | 5% | 65.6 | 74.4 | 74.3 | 65.6 | 65.4 | 75.8 |
+| CSQA | 2 | writing | 10% | 57.8 | 72.6 | 72.6 | 62.8 | 62.8 | 75.8 |
 | CSQA | 2 | OCR | 2% | 68.2 | 74.9 | 74.3 | 67.1 | 65.6 | 75.8 |
-| CSQA | 2 | OCR | 5% | 66.2 | 73.8 | 73.7 | 65.0 | 64.7 | 75.8 |
+| CSQA | 2 | OCR | 5% | 66.2 | 73.8 | 73.7 | 64.9 | 64.7 | 75.8 |
 | CSQA | 2 | OCR | 10% | 59.5 | 68.0 | 67.7 | 57.2 | 56.8 | 75.8 |
 
 ### (ii) and (iii): paired intervals
 
 | Data | Gr. | Noise | Rate | Decoder then LoRA minus LoRA reading braille | Gated then LoRA minus LoRA reading braille | Decoder then LoRA minus decoder then stock | Gated then LoRA minus gated then stock |
 |---|---|---|---|---|---|---|---|
-| GSM8K | 1 | clean | 0% | +0.3 [-0.9, 1.6] n.s. | +2.7 [1.6, 3.8] | +7.2 [5.3, 9.0] | +7.3 [5.5, 9.1] |
-| GSM8K | 1 | flips | 2% | +3.9 [2.3, 5.5] | +3.7 [2.1, 5.2] | +6.9 [5.0, 8.7] | +7.0 [5.2, 8.9] |
+| GSM8K | 1 | clean | 0% | +0.4 [-0.9, 1.6] n.s. | +2.7 [1.6, 3.8] | +7.2 [5.3, 9.0] | +7.3 [5.5, 9.1] |
+| GSM8K | 1 | flips | 2% | +3.9 [2.3, 5.5] | +3.7 [2.1, 5.2] | +6.9 [5.1, 8.7] | +7.1 [5.2, 8.9] |
 | GSM8K | 1 | flips | 5% | +8.2 [6.5, 10.0] | +8.2 [6.5, 10.0] | +7.3 [5.5, 9.1] | +7.2 [5.4, 9.0] |
 | GSM8K | 1 | flips | 10% | +14.7 [12.6, 16.7] | +14.7 [12.6, 16.7] | +6.2 [4.4, 8.0] | +6.2 [4.4, 8.0] |
 | GSM8K | 1 | writing | 2% | +2.0 [0.4, 3.6] | +2.0 [0.4, 3.6] | +6.1 [4.4, 7.8] | +6.3 [4.5, 8.0] |
-| GSM8K | 1 | writing | 5% | +6.4 [4.7, 8.1] | +6.4 [4.7, 8.1] | +7.1 [5.3, 9.0] | +7.1 [5.3, 9.0] |
+| GSM8K | 1 | writing | 5% | +6.4 [4.6, 8.1] | +6.4 [4.6, 8.1] | +7.1 [5.3, 9.0] | +7.1 [5.3, 9.0] |
 | GSM8K | 1 | writing | 10% | +12.2 [10.1, 14.3] | +12.2 [10.1, 14.3] | +7.0 [5.3, 8.7] | +7.0 [5.3, 8.7] |
-| GSM8K | 1 | OCR | 2% | +1.2 [-0.5, 2.8] n.s. | +1.4 [-0.2, 3.0] n.s. | +6.7 [5.0, 8.5] | +6.8 [5.0, 8.5] |
-| GSM8K | 1 | OCR | 5% | +3.2 [1.4, 5.0] | +3.2 [1.4, 5.0] | +7.7 [5.8, 9.5] | +7.5 [5.7, 9.3] |
+| GSM8K | 1 | OCR | 2% | +1.2 [-0.5, 2.8] n.s. | +1.4 [-0.2, 3.0] n.s. | +6.7 [5.0, 8.5] | +6.7 [5.0, 8.5] |
+| GSM8K | 1 | OCR | 5% | +3.2 [1.4, 5.0] | +3.2 [1.4, 5.0] | +7.7 [5.8, 9.5] | +7.5 [5.7, 9.4] |
 | GSM8K | 1 | OCR | 10% | +5.0 [2.9, 7.1] | +5.0 [2.9, 7.1] | +6.4 [4.5, 8.2] | +6.4 [4.5, 8.2] |
 | GSM8K | 2 | clean | 0% | -0.9 [-2.4, 0.6] n.s. | +0.8 [-0.6, 2.1] n.s. | +3.1 [1.2, 5.1] | +3.9 [1.9, 5.9] |
 | GSM8K | 2 | flips | 2% | +2.7 [1.1, 4.3] | +2.4 [0.8, 4.0] | +3.7 [1.8, 5.6] | +3.6 [1.7, 5.5] |
 | GSM8K | 2 | flips | 5% | +8.1 [6.1, 10.0] | +7.9 [5.9, 9.8] | +3.8 [2.0, 5.7] | +3.8 [1.9, 5.6] |
-| GSM8K | 2 | flips | 10% | +16.5 [14.4, 18.6] | +16.5 [14.4, 18.6] | +3.9 [2.1, 5.8] | +3.9 [2.1, 5.8] |
+| GSM8K | 2 | flips | 10% | +16.5 [14.4, 18.7] | +16.5 [14.4, 18.7] | +3.9 [2.1, 5.8] | +3.9 [2.1, 5.8] |
 | GSM8K | 2 | writing | 2% | +3.2 [1.6, 4.9] | +2.2 [0.6, 4.0] | +2.9 [1.0, 4.7] | +2.9 [1.0, 4.8] |
 | GSM8K | 2 | writing | 5% | +7.8 [5.8, 9.7] | +7.6 [5.7, 9.5] | +3.5 [1.6, 5.3] | +4.1 [2.2, 6.0] |
-| GSM8K | 2 | writing | 10% | +12.5 [10.3, 14.6] | +12.5 [10.3, 14.6] | +4.4 [2.6, 6.2] | +4.4 [2.5, 6.2] |
+| GSM8K | 2 | writing | 10% | +12.5 [10.3, 14.6] | +12.5 [10.3, 14.6] | +4.4 [2.6, 6.2] | +4.4 [2.6, 6.2] |
 | GSM8K | 2 | OCR | 2% | +0.6 [-1.2, 2.3] n.s. | -0.4 [-2.1, 1.3] n.s. | +4.5 [2.7, 6.5] | +5.5 [3.5, 7.5] |
-| GSM8K | 2 | OCR | 5% | +5.0 [3.0, 7.0] | +4.6 [2.5, 6.6] | +3.2 [1.4, 5.0] | +3.3 [1.5, 5.2] |
+| GSM8K | 2 | OCR | 5% | +5.0 [3.0, 7.1] | +4.6 [2.5, 6.6] | +3.2 [1.4, 5.0] | +3.3 [1.5, 5.2] |
 | GSM8K | 2 | OCR | 10% | +4.8 [2.8, 6.8] | +4.8 [2.8, 6.8] | +3.3 [1.4, 5.2] | +3.4 [1.6, 5.4] |
 | CSQA | 1 | clean | 0% | -0.2 [-1.3, 1.0] n.s. | +0.1 [-1.0, 1.1] n.s. | +6.8 [4.5, 9.1] | +6.9 [4.6, 9.2] |
 | CSQA | 1 | flips | 2% | +1.4 [-0.0, 2.8] n.s. | +1.2 [-0.2, 2.6] n.s. | +7.0 [4.8, 9.4] | +7.8 [5.5, 10.1] |
-| CSQA | 1 | flips | 5% | +3.9 [2.2, 5.5] | +4.0 [2.3, 5.6] | +8.8 [6.4, 11.2] | +8.8 [6.5, 11.2] |
-| CSQA | 1 | flips | 10% | +9.3 [7.3, 11.3] | +9.3 [7.3, 11.3] | +9.2 [6.8, 11.7] | +9.2 [6.8, 11.7] |
+| CSQA | 1 | flips | 5% | +3.8 [2.2, 5.5] | +4.0 [2.3, 5.6] | +8.8 [6.4, 11.2] | +8.8 [6.5, 11.2] |
+| CSQA | 1 | flips | 10% | +9.3 [7.3, 11.3] | +9.3 [7.3, 11.3] | +9.3 [6.8, 11.7] | +9.3 [6.8, 11.7] |
 | CSQA | 1 | writing | 2% | +0.1 [-1.4, 1.4] n.s. | +0.1 [-1.3, 1.6] n.s. | +7.6 [5.2, 9.9] | +7.6 [5.2, 9.9] |
 | CSQA | 1 | writing | 5% | +2.8 [1.2, 4.3] | +2.7 [1.1, 4.2] | +7.8 [5.6, 10.2] | +7.9 [5.6, 10.3] |
 | CSQA | 1 | writing | 10% | +6.4 [4.3, 8.4] | +6.4 [4.3, 8.4] | +8.8 [6.4, 11.2] | +8.8 [6.4, 11.2] |
-| CSQA | 1 | OCR | 2% | -0.0 [-1.4, 1.4] n.s. | +0.1 [-1.3, 1.5] n.s. | +6.8 [4.6, 9.2] | +7.3 [5.0, 9.6] |
+| CSQA | 1 | OCR | 2% | -0.0 [-1.4, 1.4] n.s. | +0.1 [-1.3, 1.5] n.s. | +6.9 [4.6, 9.1] | +7.3 [5.0, 9.6] |
 | CSQA | 1 | OCR | 5% | +1.7 [0.1, 3.4] | +1.6 [0.0, 3.2] | +9.6 [7.2, 11.9] | +10.0 [7.6, 12.3] |
-| CSQA | 1 | OCR | 10% | +3.2 [1.2, 5.2] | +3.2 [1.2, 5.2] | +11.7 [9.2, 14.2] | +11.8 [9.3, 14.2] |
+| CSQA | 1 | OCR | 10% | +3.2 [1.2, 5.2] | +3.2 [1.2, 5.2] | +11.7 [9.3, 14.2] | +11.8 [9.3, 14.3] |
 | CSQA | 2 | clean | 0% | +6.3 [4.8, 7.9] | +6.6 [5.0, 8.2] | +7.7 [5.4, 9.9] | +7.9 [5.7, 10.2] |
-| CSQA | 2 | flips | 2% | +6.7 [5.0, 8.3] | +6.2 [4.6, 7.9] | +7.3 [5.0, 9.6] | +7.9 [5.6, 10.2] |
-| CSQA | 2 | flips | 5% | +10.4 [8.5, 12.3] | +10.2 [8.3, 12.2] | +8.5 [6.2, 10.8] | +8.5 [6.2, 10.8] |
-| CSQA | 2 | flips | 10% | +14.1 [12.1, 16.2] | +14.0 [12.0, 16.1] | +9.2 [6.8, 11.6] | +9.2 [6.7, 11.6] |
+| CSQA | 2 | flips | 2% | +6.7 [5.1, 8.4] | +6.2 [4.6, 7.9] | +7.3 [5.1, 9.6] | +7.9 [5.6, 10.2] |
+| CSQA | 2 | flips | 5% | +10.4 [8.5, 12.3] | +10.2 [8.4, 12.2] | +8.5 [6.2, 10.8] | +8.5 [6.2, 10.8] |
+| CSQA | 2 | flips | 10% | +14.1 [12.1, 16.2] | +14.0 [12.0, 16.1] | +9.2 [6.8, 11.6] | +9.1 [6.7, 11.6] |
 | CSQA | 2 | writing | 2% | +8.1 [6.3, 9.9] | +7.5 [5.7, 9.3] | +7.0 [4.8, 9.3] | +7.2 [4.9, 9.4] |
-| CSQA | 2 | writing | 5% | +8.8 [6.9, 10.8] | +8.7 [6.8, 10.6] | +8.8 [6.5, 11.2] | +8.9 [6.6, 11.2] |
+| CSQA | 2 | writing | 5% | +8.8 [6.9, 10.8] | +8.7 [6.8, 10.6] | +8.8 [6.6, 11.2] | +8.9 [6.6, 11.2] |
 | CSQA | 2 | writing | 10% | +14.8 [12.6, 17.0] | +14.8 [12.7, 17.0] | +9.8 [7.4, 12.2] | +9.8 [7.5, 12.3] |
 | CSQA | 2 | OCR | 2% | +6.7 [4.9, 8.5] | +6.1 [4.3, 7.9] | +7.8 [5.5, 10.1] | +8.7 [6.4, 10.9] |
 | CSQA | 2 | OCR | 5% | +7.6 [5.7, 9.6] | +7.5 [5.6, 9.5] | +8.8 [6.5, 11.2] | +9.0 [6.7, 11.4] |
@@ -640,15 +642,15 @@ How far each reader falls below the LoRA answering the original print question.
 
 | Data | Gr. | Noise | Rate | Decoder then LoRA minus LoRA on print | LoRA reading braille minus LoRA on print |
 |---|---|---|---|---|---|
-| GSM8K | 1 | clean | 0% | -2.6 [-3.8, -1.6] | -3.0 [-4.1, -1.9] |
+| GSM8K | 1 | clean | 0% | -2.7 [-3.8, -1.6] | -3.0 [-4.1, -1.9] |
 | GSM8K | 1 | flips | 2% | -6.6 [-8.1, -5.2] | -10.5 [-12.2, -8.8] |
 | GSM8K | 1 | flips | 5% | -12.6 [-14.5, -10.8] | -20.8 [-23.0, -18.8] |
 | GSM8K | 1 | flips | 10% | -23.3 [-25.7, -21.0] | -38.0 [-40.4, -35.6] |
 | GSM8K | 1 | writing | 2% | -8.4 [-10.1, -6.8] | -10.5 [-12.2, -8.8] |
-| GSM8K | 1 | writing | 5% | -13.5 [-15.5, -11.7] | -19.9 [-21.9, -17.8] |
+| GSM8K | 1 | writing | 5% | -13.5 [-15.5, -11.6] | -19.9 [-21.9, -17.8] |
 | GSM8K | 1 | writing | 10% | -25.7 [-28.1, -23.3] | -37.9 [-40.4, -35.4] |
 | GSM8K | 1 | OCR | 2% | -9.9 [-11.6, -8.2] | -11.1 [-12.8, -9.4] |
-| GSM8K | 1 | OCR | 5% | -21.4 [-23.6, -19.2] | -24.6 [-26.9, -22.3] |
+| GSM8K | 1 | OCR | 5% | -21.4 [-23.7, -19.2] | -24.6 [-26.9, -22.3] |
 | GSM8K | 1 | OCR | 10% | -33.2 [-35.8, -30.8] | -38.2 [-40.7, -35.8] |
 | GSM8K | 2 | clean | 0% | -3.4 [-4.4, -2.4] | -2.5 [-3.9, -1.1] |
 | GSM8K | 2 | flips | 2% | -6.9 [-8.3, -5.5] | -9.6 [-11.4, -7.8] |
@@ -665,24 +667,24 @@ How far each reader falls below the LoRA answering the original print question.
 | CSQA | 1 | flips | 5% | -0.7 [-1.6, 0.2] n.s. | -4.6 [-6.2, -2.9] |
 | CSQA | 1 | flips | 10% | -2.2 [-3.4, -1.0] | -11.5 [-13.5, -9.5] |
 | CSQA | 1 | writing | 2% | -1.0 [-1.9, -0.1] | -1.0 [-2.4, 0.4] n.s. |
-| CSQA | 1 | writing | 5% | -1.5 [-2.5, -0.6] | -4.3 [-5.9, -2.7] |
+| CSQA | 1 | writing | 5% | -1.5 [-2.5, -0.5] | -4.3 [-5.9, -2.7] |
 | CSQA | 1 | writing | 10% | -4.1 [-5.5, -2.8] | -10.5 [-12.6, -8.4] |
-| CSQA | 1 | OCR | 2% | -1.3 [-2.3, -0.3] | -1.3 [-2.8, 0.1] n.s. |
+| CSQA | 1 | OCR | 2% | -1.3 [-2.3, -0.4] | -1.3 [-2.8, 0.1] n.s. |
 | CSQA | 1 | OCR | 5% | -2.3 [-3.5, -1.0] | -4.0 [-5.7, -2.4] |
-| CSQA | 1 | OCR | 10% | -6.8 [-8.7, -5.0] | -10.1 [-12.2, -8.1] |
+| CSQA | 1 | OCR | 10% | -6.9 [-8.7, -5.0] | -10.1 [-12.1, -8.1] |
 | CSQA | 2 | clean | 0% | -0.1 [-0.8, 0.6] n.s. | -6.4 [-8.1, -4.9] |
 | CSQA | 2 | flips | 2% | -1.0 [-1.7, -0.2] | -7.7 [-9.3, -6.0] |
-| CSQA | 2 | flips | 5% | -1.6 [-2.6, -0.6] | -12.0 [-13.9, -10.1] |
+| CSQA | 2 | flips | 5% | -1.6 [-2.6, -0.6] | -12.0 [-14.0, -10.1] |
 | CSQA | 2 | flips | 10% | -3.9 [-5.3, -2.6] | -18.1 [-20.2, -16.0] |
 | CSQA | 2 | writing | 2% | -0.8 [-1.6, 0.1] n.s. | -8.9 [-10.7, -7.0] |
-| CSQA | 2 | writing | 5% | -1.4 [-2.6, -0.2] | -10.2 [-12.2, -8.3] |
+| CSQA | 2 | writing | 5% | -1.4 [-2.6, -0.2] | -10.2 [-12.1, -8.3] |
 | CSQA | 2 | writing | 10% | -3.2 [-4.5, -1.9] | -18.0 [-20.2, -15.8] |
 | CSQA | 2 | OCR | 2% | -1.0 [-2.0, 0.0] n.s. | -7.7 [-9.4, -6.0] |
-| CSQA | 2 | OCR | 5% | -2.0 [-3.4, -0.8] | -9.6 [-11.6, -7.8] |
+| CSQA | 2 | OCR | 5% | -2.0 [-3.4, -0.8] | -9.6 [-11.5, -7.8] |
 | CSQA | 2 | OCR | 10% | -7.9 [-9.6, -6.2] | -16.4 [-18.5, -14.3] |
 
 - On CommonsenseQA the decoder loses 0.1 to 2.3 points up to 5% noise and 2.2 to 7.9 at 10%. The LoRA's own reading loses 0.1 to 12.0 up to 5% and 10.1 to 18.1 at 10%.
-- On GSM8K both lose more: the decoder 6.6 to 11.0 at 2% and 22.7 to 33.2 at 10%, the LoRA 9.6 to 11.5 and 37.9 to 39.2. On clean GSM8K both lose about 3 points (decoder 2.6 and 3.4, LoRA 3.0 and 2.5).
+- On GSM8K both lose more: the decoder 6.6 to 11.0 at 2% and 22.7 to 33.2 at 10%, the LoRA 9.6 to 11.5 and 37.9 to 39.2. On clean GSM8K both lose about 3 points (decoder 2.7 and 3.4, LoRA 3.0 and 2.5).
 
 ### Not as planned
 
