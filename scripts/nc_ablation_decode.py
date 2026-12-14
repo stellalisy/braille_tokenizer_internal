@@ -72,6 +72,8 @@ def main():
         llm = LLMScorer(a.llm, a.llm_revision, a.llm_mem)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     tag = f"{a.variants.replace(',', '')}_{a.conds.replace(',', '_')}" + (f"_limit{a.limit}" if a.limit else "")
+    if a.datasets != "gsm8k,commonsenseqa":      # jobs split by dataset keep separate metadata files
+        tag += "_" + a.datasets.replace(",", "_")
     meta_path = f"{a.out}/decode_meta_{tag}.json"
     os.makedirs(a.out, exist_ok=True)
     cells = json.load(open(meta_path))["cells"] if os.path.exists(meta_path) else {}
