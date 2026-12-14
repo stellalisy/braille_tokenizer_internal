@@ -1022,3 +1022,12 @@ Consequence for framing, my reading: "correct before translating" stands (reader
 
 - An independent read-only review found contradictions between old and new text; fixed in the paper: "correcting the print does not repair" scoped to question answering (photographs differ); print prior "alone recovers all of it" instead of "supplies the rest"; "best system at every nonzero noise rate"; whole-system comparison with fine-tuning introduced as such, fixed-answerer comparison after it; human-braille appendix no longer says running text is untested; stale phrases removed; reader/decoder naming stated once.
 - Not resolved (need the source runs to settle): stock print GSM8K appears as 82.8, 83.0, 82.4 and 82.9 in different sections (different harness runs and token limits); clean pipeline 81.8/81.4 in older tables against 81.5/80.7 in the 8,192-token runs; "5,078 questions" against 2 x 2,540; which 8B model is the print prior in the frontier paragraph; reader spread "1.2" against "1.3".
+
+## 2026-12-14: paper restructured around its claims (Stella: "reads like a timid lab report")
+
+- Main text rewritten claim-first with finding-style headers: rules break at one damaged cell in fifty; correcting in braille recovers what correcting print cannot; reading separates from answering; the print prior does the work; Chinese; human braille and photographs; clean braille goes to rules. Discussion reduced to four points.
+- New intro states the two insights: a model does not need adapting to braille, it needs a reader in front of it; the reader works through language priors, not the error model.
+- No result dropped: the previous results sections moved verbatim to a new appendix "Detailed results" (app:details); stock-tokenizer table to the token appendix; CommonsenseQA scoring paragraph to the prompts appendix. A script check found no number missing from the new file.
+- Cut, by name: the limitations sentence "A fine-tuned model reads and answers in one pass" (Stella had objected to speed as a limitation); decoding time is now one sentence in Method. Old discussion paragraphs "Decoding and fine-tuning", "Why decoding helps most on numbers" and "New braille tokens are not needed" were merged into the new discussion and results.
+- New main-text Table (tab:rva-counts) counts conditions ahead / level / behind against fine-tuned reading.
+- Previous version: Overleaf c2ba73f.
