@@ -665,3 +665,40 @@ Variants: (a) reader top-1; (b) + channel; (c) + braille prior, no LLM in the re
 Not measured: gated accuracy at 2% and 5% noise (no decoder answers exist there); reader seeds 1 and 2; Llama.
 
 Runs: `exp/nc/g{1,2}/inputs_abl`, `exp/nc/g{1,2}/qa_abl_8k`, `exp/nc/g{1,2}/qgate`, `exp/nc/ablation/{ci,qgate}.json`. Code: `brltok/nc_ablation.py`, `brltok/nc_qgate.py`, `scripts/nc_ablation_*.py`, `scripts/nc_qgate*.py`, tests in `tests/test_nc_ablation.py`, `tests/test_nc_qgate.py`.
+
+## Noise-rate curve: 0, 2, 5, 10% (2026-12-14)
+
+Qwen3-1.7B answers at 8,192 tokens, reader seed 0, gate exactly as fit before, LoRA = 3 seeds of noise-trained plain LoRA, paired bootstrap (10k, seed 0). Full 40-row table, all intervals and the dev-only threshold table are in `docs/reports/decoder_ablation.md`, section "Noise-rate curve" (commit 23e4f72). Runs: `exp/nc/g{1,2}/inputs_curve`, `exp/nc/g{1,2}/qa_curve_8k`, `exp/nc/curve/pipe_8k`, `exp/phaseC/g{1,2}_plainnz_lora_s{0,1,2}/eval_curve`, `exp/nc/ablation/curve.json`. Scripts: `scripts/nc_curve_{inputs,ci}.py`, `scripts/nc_curve_submit.sh`. liblouis 3.32.0. 18.2 GPU-hours (decoding 13.9, LoRA answering 3.9, pipeline 0.2, decoder answering 0.2).
+
+| Data | Gr. | Noise | Rate | Pipeline | Decoder | Gated | LoRA | Noisy sent to rules |
+|---|---|---|---|---|---|---|---|---|
+| GSM8K | 1 | flips | 2% | 61.4 | 75.5 | 75.1 | 78.5 | 4.5% |
+| GSM8K | 1 | flips | 5% | 41.6 | 69.1 | 69.2 | 68.2 | 0.4% |
+| GSM8K | 1 | writing | 2% | 63.1 | 74.5 | 74.3 | 78.6 | 6.2% |
+| GSM8K | 1 | writing | 5% | 45.3 | 68.4 | 68.4 | 69.1 | 0.5% |
+| GSM8K | 1 | OCR | 2% | 64.5 | 72.4 | 72.6 | 78.0 | 13.2% |
+| GSM8K | 1 | OCR | 5% | 42.4 | 60.0 | 60.1 | 64.4 | 1.5% |
+| GSM8K | 2 | flips | 2% | 63.7 | 75.9 | 75.7 | 76.9 | 19.2% |
+| GSM8K | 2 | flips | 5% | 40.1 | 68.4 | 68.2 | 64.1 | 2.9% |
+| GSM8K | 2 | writing | 2% | 63.3 | 75.7 | 74.6 | 75.3 | 20.7% |
+| GSM8K | 2 | writing | 5% | 44.9 | 68.3 | 67.5 | 64.0 | 3.5% |
+| GSM8K | 2 | OCR | 2% | 63.7 | 71.0 | 69.1 | 75.0 | 33.5% |
+| GSM8K | 2 | OCR | 5% | 47.0 | 64.1 | 63.5 | 62.3 | 7.3% |
+| CSQA | 1 | flips | 2% | 59.5 | 67.6 | 66.7 | 73.2 | 8.2% |
+| CSQA | 1 | flips | 5% | 47.7 | 65.5 | 65.6 | 70.5 | 1.2% |
+| CSQA | 1 | writing | 2% | 60.3 | 66.5 | 66.6 | 74.0 | 11.1% |
+| CSQA | 1 | writing | 5% | 49.0 | 65.7 | 65.5 | 70.7 | 1.6% |
+| CSQA | 1 | OCR | 2% | 62.1 | 66.8 | 66.5 | 73.7 | 21.4% |
+| CSQA | 1 | OCR | 5% | 54.5 | 63.1 | 62.6 | 71.0 | 6.1% |
+| CSQA | 2 | flips | 2% | 59.1 | 67.6 | 66.5 | 68.2 | 12.5% |
+| CSQA | 2 | flips | 5% | 46.7 | 65.8 | 65.6 | 63.8 | 3.0% |
+| CSQA | 2 | writing | 2% | 61.3 | 68.1 | 67.3 | 67.0 | 15.5% |
+| CSQA | 2 | writing | 5% | 49.6 | 65.6 | 65.4 | 65.6 | 4.4% |
+| CSQA | 2 | OCR | 2% | 61.2 | 67.1 | 65.6 | 68.2 | 22.0% |
+| CSQA | 2 | OCR | 5% | 52.8 | 65.0 | 64.7 | 66.2 | 7.0% |
+
+- Decoder minus pipeline: +4.8 to +14.1 at 2%, +8.7 to +28.3 at 5%; every interval excludes zero. The pipeline loses 17 to 20 GSM8K points at 2% noise.
+- Gated minus decoder at 2%: Grade 1 at most -0.9, significant in 1 of 6 cells (clean GSM8K gain +2.2). Grade 2 -0.7 to -1.9, significant in 5 of 6 (clean GSM8K gain +0.9 [0.0, 1.9]). At 5%: significant in 1 of 12 (Grade 2 GSM8K writing -0.8 [-1.4, -0.4]).
+- Gated minus LoRA: at 2% LoRA ahead in 7 of 12 (all six Grade 1 cells and Grade 2 GSM8K OCR; 3.4 to 7.4 points), 5 ties. At 5% LoRA ahead in 4 (Grade 1 GSM8K OCR and all Grade 1 CSQA; 4.3 to 8.3), 6 ties, ours ahead in 2 (Grade 2 GSM8K flips +4.1 [1.8, 6.4], writing +3.4 [1.2, 5.7]).
+- Dev only (detection, no answers): no threshold removes the 2% misses. Grade 1: 8.9% missed as fit; 6.8% at 10% clean false alarms. Grade 2: 20.0% as fit; 14.1% at 14.5% clean false alarms.
+- Phase A pipeline answers for flips at 2% and 5% came from older answering code (clean CSQA 47.4 against 68.1 now) and were re-answered.

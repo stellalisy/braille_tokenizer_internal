@@ -1000,3 +1000,12 @@ Paper changed accordingly (same day): the third contribution now reads "correcti
 The gate works at 0% and 10% noise and is now a paragraph in the noisy-braille results ("Routing clean braille to rules"); Limitations says its behaviour at 2% noise (6% to 28% of damaged questions sent to rules) has no accuracy measurement. Open: whether to measure gated accuracy at 2% and 5%, which needs decoder answers at those rates.
 
 Consequence for framing, my reading: "correct before translating" stands (reader plus any prior is 13 to 38 points above rules), but the LLM is not optional if one wants the full gain, so the method should be described with the LLM print prior as a main component and the braille prior as the LLM-free alternative.
+
+## 2026-12-14: noise-rate curve; what it changes
+
+- Measured 2% and 5% noise for pipeline, decoder, gated system and 3-seed noise-trained LoRA (RESULTS.md, "Noise-rate curve").
+- Supports the framing: rules fail at one damaged cell in fifty (pipeline -17 to -20 GSM8K points at 2%), and the decoder is above rules in every cell at every rate.
+- Gate: keep for Grade 1, not worth it in Grade 2 as fit. We report the gate as fit on dev and say so; we do not re-fit it after seeing test.
+- Against fine-tuning the decoder's standing improves with noise rate: behind in 7 of 12 at 2%, 4 behind / 2 ahead at 5%, 6 ahead / 1 behind at 10%. The paper now says this plainly (results, discussion, limitations). The 2% and 5% comparisons use one reader seed and the gated system.
+- Paper: new paragraph "Lighter noise", gate paragraph rewritten, appendix Table tab:curve.
+- Open idea: fine-tuning's low-noise lead is partly its clean-braille lead (86.0 against 81.5 for rules on Grade 1 GSM8K), i.e. it is a better answerer, not only a better reader. Feeding the decoder's print to the fine-tuned model would separate the two.
