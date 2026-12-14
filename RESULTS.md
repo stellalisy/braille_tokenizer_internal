@@ -701,7 +701,7 @@ Qwen3-1.7B answers at 8,192 tokens, reader seed 0, gate exactly as fit before, L
 - Gated minus decoder at 2%: Grade 1 at most -0.9, significant in 1 of 6 cells (clean GSM8K gain +2.2). Grade 2 -0.7 to -1.9, significant in 5 of 6 (clean GSM8K gain +0.9 [0.0, 1.9]). At 5%: significant in 1 of 12 (Grade 2 GSM8K writing -0.8 [-1.4, -0.4]).
 - Gated minus LoRA: at 2% LoRA ahead in 7 of 12 (all six Grade 1 cells and Grade 2 GSM8K OCR; 3.4 to 7.4 points), 5 ties. At 5% LoRA ahead in 4 (Grade 1 GSM8K OCR and all Grade 1 CSQA; 4.3 to 8.4), 6 ties, ours ahead in 2 (Grade 2 GSM8K flips +4.1 [1.8, 6.4], writing +3.4 [1.2, 5.7]).
 - Dev only (detection, no answers): no threshold removes the 2% misses. Grade 1: 8.9% missed as fit; 6.8% at 10% clean false alarms. Grade 2: 20.0% as fit; 14.1% at 14.5% clean false alarms.
-- Phase A pipeline answers for flips at 2% and 5% came from older answering code (clean CSQA 47.4 against 68.1 now) and were re-answered.
+- The pipeline at 2% and 5% flips was re-answered for this curve. The Phase A answers used the same code and prompts and were also valid (their 47.4 on clean CSQA was exact-match scoring; choice-scored it is 68.06), so the curve and the Phase A noise table are two runs and differ by up to 0.5 points.
 
 ## Reading versus answering: LoRA answers from our decoder's print (2026-12-14)
 
