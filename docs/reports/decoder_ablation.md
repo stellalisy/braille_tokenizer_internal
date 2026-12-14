@@ -705,24 +705,40 @@ GPU time for this section: 7.6 hours, all LoRA answering. All three sections tog
 
 ## Three reader seeds (added 2026-12-14)
 
-**Interim, 11:25 PST: clean and 10% noise are complete on three reader seeds; 2% and 5% still have reader seed 0 only.** This section is rewritten when more cells finish.
+**Coverage: all 40 cells now have three reader seeds, with the LoRA and with the stock model answering.** Reader seeds 1 and 2 were decoded at 2% and 5% noise on the same noisy items as seed 0, each with its own dev-tuned settings. The gate and the component variants were not run on seeds 1 and 2: every gated number and every component-ablation number in this report is still reader seed 0 only.
 
-**Results so far (reader averaged per item over seeds 0, 1, 2; LoRA over its three seeds; paired bootstrap, 10,000 resamples, seed 0; rounded once).**
+**Results (reader averaged per item over seeds 0, 1, 2; LoRA over its three seeds; paired bootstrap, 10,000 resamples, seed 0; rounded once from unrounded values).**
 
-1. **At 10% noise the result holds on every reader seed.** Reader then LoRA is ahead of the LoRA reading braille in all 12 cells, for the seed average and for each of the three reader seeds, by 3.6 to 16.2 points on the seed average.
-2. **On clean braille the three-seed result is 1 ahead / 2 level / 1 behind, not 1 / 3 / 0.** On clean Grade 1 GSM8K the seed-averaged reader then LoRA is 1.2 points behind the LoRA reading braille (-1.2 [-2.5, -0.0]; seed 0 +0.4 n.s., seed 1 -1.2 n.s., seed 2 -2.9 [-4.4, -1.4]). Reader seed 0 was the best of three on this cell. Grade 2 CommonsenseQA stays ahead (+6.1 [4.6, 7.7]); the other two clean cells are level.
-3. **Reader then LoRA minus reader then stock** is +2.9 to +11.6 over the 40 cells (2% and 5% cells on reader seed 0), every interval above zero.
-4. Standard deviation across reader seeds: at most 1.62 points for reader then LoRA (clean Grade 1 GSM8K) and 1.25 for reader then stock (same cell); at 10% noise at most 1.06 and 1.19.
+1. **With the answerer fixed, the reader is ahead of the LoRA reading braille in 32 of 40 cells, level in 7 and behind in 1.** By rate, ahead / level / behind: 1 / 2 / 1 clean, 7 / 5 / 0 at 2%, 12 / 0 / 0 at 5%, 12 / 0 / 0 at 10%. The lead is 1.8 to 10.5 points at 5% and 3.6 to 16.2 at 10%.
+2. **The one cell behind is clean Grade 1 GSM8K: -1.2 [-2.5, -0.0].** By reader seed it is +0.4 n.s., -1.2 n.s. and -2.9 [-4.4, -1.4]; seed 0 was the best of three on this cell. So "never the worse reader" holds from 2% noise upward and on three of four clean cells, not on clean Grade 1 GSM8K.
+3. **Single reader seeds agree with the average from 5% upward.** At 10% every seed is ahead in all 12 cells. At 5% seeds 0 and 2 are ahead in all 12 and seed 1 in 11 (Grade 1 CommonsenseQA OCR is level, +1.6 [-0.0, 3.2]). At 2% the seeds give 7 / 5 / 0, 7 / 5 / 0 and 6 / 6 / 0, and no seed is behind in any noisy cell.
+4. **Reader then LoRA minus reader then stock is +2.7 to +11.6 in all 40 cells**, every interval above zero (smallest lower bound +0.9).
+5. **Reader then stock minus pipeline:** +4.5 to +12.7 at 2% and +8.9 to +28.8 at 5%, every interval above zero (smallest lower bounds +2.3 and +6.2); +15.0 to +37.9 at 10%.
+6. **Reader then stock (no gate) against the LoRA reading braille**, ahead / level / behind: 0 / 1 / 3 clean, 0 / 5 / 7 at 2%, 2 / 6 / 4 at 5%, 6 / 5 / 1 at 10%. These are the same counts as the gated single-seed system gave at 2% and 5%.
+7. **Spread across reader seeds** (sample standard deviation of accuracy): at most 1.65 points for reader then LoRA (Grade 1 GSM8K, 2% writing) and 1.57 for reader then stock (Grade 1 GSM8K, 2% flips). Grade 1 GSM8K at 0% and 2% is where the seeds differ most (1.0 to 1.7); elsewhere the spread is at most 1.3.
 
-Rows at 2% and 5% below are reader seed 0 only until their "Reader seeds" column says otherwise.
+### What was run
+
+- Decoding at 2% and 5% for reader seeds 1 and 2: `scripts/nc_ablation_decode.py --variants e` on `data/curve_inputs`, with each seed's `dev/e123_Qwen3-1.7B.json`, into `exp/nc/seeds/s{1,2}/g{1,2}/inputs_curve`.
+- LoRA answering (three LoRA seeds, matching grade) from each reader seed's print: clean and 10% in `exp/phaseC/g{g}_plainnz_lora_s{l}/eval_dec_r{r}`, `eval_dec_csqa_r{r}`, `eval_dec_clean_r{r}`; 2% and 5% in `eval_dec_curve_r{r}{p,w,o}`.
+- Stock answering at 2% and 5%: `exp/nc/seeds/s{1,2}/g{1,2}/qa_curve_8k_{p,w,o}`. Clean and 10% stock answers for seeds 1 and 2 already existed.
+- Job script `scripts/nc_seeds3_job.sh`; intervals `scripts/nc_seeds3_ci.py`, output `exp/nc/ablation/seeds3.json`. Same answering command as everywhere else (8,192 tokens, thinking off). liblouis 3.32.0. Code commits 38e0d18 and the two after it; every result file records its command, commit and job.
+
+### Not as planned
+
+- The component variants on seeds 1 and 2 (lowest priority) were cancelled before starting: the partition was congested and they could not have finished in time.
+- I lowered the queue priority of some of my own jobs with `scontrol update nice=`, which on this cluster removes a large default priority credit. The affected reader-seed-1 decodes sat for about an hour until I resubmitted them. No result is affected; it cost wall time only.
+- 43 jobs show FAILED in Slurm from the vLLM teardown abort after their outputs were written. All 48 decoded files, 48 stock answer files and 240 LoRA answer files for seeds 1 and 2 are full length.
+
+GPU time for this section: 41.1 hours (decoding 27.4, LoRA answering 13.4, stock answering 0.4). All sections together: 80.5 hours.
 
 ### coverage: reader seeds available per cell (LoRA answering / stock answering)
 
 | Rate | Cells | Cells with 3 reader seeds, LoRA answering | Cells with 3 reader seeds, stock answering |
 |---|---|---|---|
 | 0% | 4 | 4 | 4 |
-| 2% | 12 | 0 | 0 |
-| 5% | 12 | 0 | 0 |
+| 2% | 12 | 12 | 12 |
+| 5% | 12 | 12 | 12 |
 | 10% | 12 | 12 | 12 |
 
 ### (iv) tab:rva with the reader averaged over its seeds
@@ -730,44 +746,44 @@ Rows at 2% and 5% below are reader seed 0 only until their "Reader seeds" column
 | Task | Grade | Noise | Rate | Fine-tuned from braille | Fine-tuned from reader's print | Stock from reader's print | Reading gain | Reader seeds (fine-tuned / stock) | sd over reader seeds (fine-tuned / stock) |
 |---|---|---|---|---|---|---|---|---|---|
 | GSM8K | 1 | clean | 0% | 86.0 | 84.8 | 78.0 | -1.2* | 0/1/2 / 0/1/2 | 1.62 / 1.25 |
-| GSM8K | 1 | flips | 2% | 78.5 | 82.4 | 75.5 | +3.9* | 0 / 0 | - / - |
-| GSM8K | 1 | flips | 5% | 68.2 | 76.4 | 69.1 | +8.2* | 0 / 0 | - / - |
+| GSM8K | 1 | flips | 2% | 78.5 | 81.0 | 74.1 | +2.5* | 0/1/2 / 0/1/2 | 1.49 / 1.57 |
+| GSM8K | 1 | flips | 5% | 68.2 | 75.3 | 68.9 | +7.1* | 0/1/2 / 0/1/2 | 1.16 / 0.97 |
 | GSM8K | 1 | flips | 10% | 51.0 | 65.1 | 59.1 | +14.1* | 0/1/2 / 0/1/2 | 1.06 / 1.19 |
-| GSM8K | 1 | writing | 2% | 78.6 | 80.6 | 74.5 | +2.0* | 0 / 0 | - / - |
-| GSM8K | 1 | writing | 5% | 69.1 | 75.5 | 68.4 | +6.4* | 0 / 0 | - / - |
+| GSM8K | 1 | writing | 2% | 78.6 | 78.8 | 73.0 | +0.3 | 0/1/2 / 0/1/2 | 1.65 / 1.56 |
+| GSM8K | 1 | writing | 5% | 69.1 | 74.4 | 67.3 | +5.2* | 0/1/2 / 0/1/2 | 1.34 / 1.03 |
 | GSM8K | 1 | writing | 10% | 51.1 | 62.8 | 56.1 | +11.7* | 0/1/2 / 0/1/2 | 0.96 / 0.42 |
-| GSM8K | 1 | OCR | 2% | 78.0 | 79.1 | 72.4 | +1.2 | 0 / 0 | - / - |
-| GSM8K | 1 | OCR | 5% | 64.4 | 67.6 | 60.0 | +3.2* | 0 / 0 | - / - |
+| GSM8K | 1 | OCR | 2% | 78.0 | 78.1 | 71.3 | +0.1 | 0/1/2 / 0/1/2 | 1.05 / 1.07 |
+| GSM8K | 1 | OCR | 5% | 64.4 | 67.2 | 60.9 | +2.8* | 0/1/2 / 0/1/2 | 0.44 / 0.84 |
 | GSM8K | 1 | OCR | 10% | 50.8 | 56.1 | 49.2 | +5.2* | 0/1/2 / 0/1/2 | 0.62 / 0.90 |
 | GSM8K | 2 | clean | 0% | 84.0 | 83.0 | 80.0 | -1.0 | 0/1/2 / 0/1/2 | 0.25 / 0.45 |
-| GSM8K | 2 | flips | 2% | 76.9 | 79.6 | 75.9 | +2.7* | 0 / 0 | - / - |
-| GSM8K | 2 | flips | 5% | 64.1 | 72.2 | 68.4 | +8.1* | 0 / 0 | - / - |
+| GSM8K | 2 | flips | 2% | 76.9 | 79.4 | 76.4 | +2.5* | 0/1/2 / 0/1/2 | 0.41 / 0.49 |
+| GSM8K | 2 | flips | 5% | 64.1 | 72.6 | 68.9 | +8.4* | 0/1/2 / 0/1/2 | 0.33 / 0.83 |
 | GSM8K | 2 | flips | 10% | 47.3 | 63.5 | 59.9 | +16.2* | 0/1/2 / 0/1/2 | 0.35 / 0.61 |
-| GSM8K | 2 | writing | 2% | 75.3 | 78.5 | 75.7 | +3.2* | 0 / 0 | - / - |
-| GSM8K | 2 | writing | 5% | 64.0 | 71.8 | 68.3 | +7.8* | 0 / 0 | - / - |
+| GSM8K | 2 | writing | 2% | 75.3 | 78.3 | 75.6 | +3.0* | 0/1/2 / 0/1/2 | 0.66 / 0.54 |
+| GSM8K | 2 | writing | 5% | 64.0 | 71.6 | 68.3 | +7.6* | 0/1/2 / 0/1/2 | 0.23 / 0.19 |
 | GSM8K | 2 | writing | 10% | 47.3 | 60.1 | 55.7 | +12.7* | 0/1/2 / 0/1/2 | 0.25 / 0.36 |
-| GSM8K | 2 | OCR | 2% | 75.0 | 75.5 | 71.0 | +0.6 | 0 / 0 | - / - |
-| GSM8K | 2 | OCR | 5% | 62.3 | 67.3 | 64.1 | +5.0* | 0 / 0 | - / - |
+| GSM8K | 2 | OCR | 2% | 75.0 | 75.5 | 71.3 | +0.6 | 0/1/2 / 0/1/2 | 0.28 / 0.34 |
+| GSM8K | 2 | OCR | 5% | 62.3 | 67.3 | 64.3 | +5.1* | 0/1/2 / 0/1/2 | 0.05 / 0.57 |
 | GSM8K | 2 | OCR | 10% | 48.5 | 53.0 | 50.1 | +4.5* | 0/1/2 / 0/1/2 | 0.29 / 0.19 |
 | CSQA | 1 | clean | 0% | 74.9 | 74.7 | 67.9 | -0.2 | 0/1/2 / 0/1/2 | 0.11 / 0.13 |
-| CSQA | 1 | flips | 2% | 73.2 | 74.6 | 67.6 | +1.4 | 0 / 0 | - / - |
-| CSQA | 1 | flips | 5% | 70.5 | 74.3 | 65.5 | +3.8* | 0 / 0 | - / - |
+| CSQA | 1 | flips | 2% | 73.2 | 74.7 | 67.6 | +1.5* | 0/1/2 / 0/1/2 | 0.11 / 0.16 |
+| CSQA | 1 | flips | 5% | 70.5 | 74.2 | 65.5 | +3.7* | 0/1/2 / 0/1/2 | 0.13 / 0.37 |
 | CSQA | 1 | flips | 10% | 63.5 | 73.0 | 63.5 | +9.4* | 0/1/2 / 0/1/2 | 0.15 / 0.05 |
-| CSQA | 1 | writing | 2% | 74.0 | 74.1 | 66.5 | +0.1 | 0 / 0 | - / - |
-| CSQA | 1 | writing | 5% | 70.7 | 73.5 | 65.7 | +2.8* | 0 / 0 | - / - |
+| CSQA | 1 | writing | 2% | 74.0 | 74.2 | 66.6 | +0.2 | 0/1/2 / 0/1/2 | 0.17 / 0.13 |
+| CSQA | 1 | writing | 5% | 70.7 | 73.7 | 66.1 | +3.0* | 0/1/2 / 0/1/2 | 0.25 / 0.38 |
 | CSQA | 1 | writing | 10% | 64.5 | 71.4 | 63.1 | +6.9* | 0/1/2 / 0/1/2 | 0.55 / 0.83 |
-| CSQA | 1 | OCR | 2% | 73.7 | 73.7 | 66.8 | -0.0 | 0 / 0 | - / - |
-| CSQA | 1 | OCR | 5% | 71.0 | 72.7 | 63.1 | +1.7* | 0 / 0 | - / - |
+| CSQA | 1 | OCR | 2% | 73.7 | 74.2 | 66.6 | +0.5 | 0/1/2 / 0/1/2 | 0.56 / 0.25 |
+| CSQA | 1 | OCR | 5% | 71.0 | 72.8 | 63.4 | +1.8* | 0/1/2 / 0/1/2 | 0.26 / 0.31 |
 | CSQA | 1 | OCR | 10% | 64.9 | 68.6 | 56.9 | +3.6* | 0/1/2 / 0/1/2 | 0.47 / 0.59 |
 | CSQA | 2 | clean | 0% | 69.4 | 75.6 | 68.0 | +6.1* | 0/1/2 / 0/1/2 | 0.14 / 0.13 |
-| CSQA | 2 | flips | 2% | 68.2 | 74.9 | 67.6 | +6.7* | 0 / 0 | - / - |
-| CSQA | 2 | flips | 5% | 63.8 | 74.3 | 65.8 | +10.4* | 0 / 0 | - / - |
+| CSQA | 2 | flips | 2% | 68.2 | 75.0 | 67.4 | +6.8* | 0/1/2 / 0/1/2 | 0.07 / 0.17 |
+| CSQA | 2 | flips | 5% | 63.8 | 74.4 | 66.0 | +10.5* | 0/1/2 / 0/1/2 | 0.14 / 0.19 |
 | CSQA | 2 | flips | 10% | 57.8 | 72.3 | 63.3 | +14.6* | 0/1/2 / 0/1/2 | 0.58 / 0.58 |
-| CSQA | 2 | writing | 2% | 67.0 | 75.1 | 68.1 | +8.1* | 0 / 0 | - / - |
-| CSQA | 2 | writing | 5% | 65.6 | 74.4 | 65.6 | +8.8* | 0 / 0 | - / - |
+| CSQA | 2 | writing | 2% | 67.0 | 75.3 | 68.0 | +8.4* | 0/1/2 / 0/1/2 | 0.29 / 0.09 |
+| CSQA | 2 | writing | 5% | 65.6 | 74.1 | 65.9 | +8.5* | 0/1/2 / 0/1/2 | 0.47 / 0.29 |
 | CSQA | 2 | writing | 10% | 57.8 | 72.2 | 62.5 | +14.4* | 0/1/2 / 0/1/2 | 0.48 / 0.61 |
-| CSQA | 2 | OCR | 2% | 68.2 | 74.9 | 67.1 | +6.7* | 0 / 0 | - / - |
-| CSQA | 2 | OCR | 5% | 66.2 | 73.8 | 64.9 | +7.6* | 0 / 0 | - / - |
+| CSQA | 2 | OCR | 2% | 68.2 | 74.5 | 66.7 | +6.4* | 0/1/2 / 0/1/2 | 0.29 / 0.37 |
+| CSQA | 2 | OCR | 5% | 66.2 | 73.7 | 64.2 | +7.5* | 0/1/2 / 0/1/2 | 0.49 / 0.83 |
 | CSQA | 2 | OCR | 10% | 59.5 | 68.1 | 57.2 | +8.6* | 0/1/2 / 0/1/2 | 0.57 / 0.86 |
 
 ### (i) reader then LoRA minus LoRA reading braille
@@ -775,44 +791,44 @@ Rows at 2% and 5% below are reader seed 0 only until their "Reader seeds" column
 | Task | Grade | Noise | Rate | Reader seeds averaged | Seed 0 | Seed 1 | Seed 2 |
 |---|---|---|---|---|---|---|---|
 | GSM8K | 1 | clean | 0% | -1.2 [-2.5, -0.0] | +0.4 [-0.9, 1.6] n.s. | -1.2 [-2.7, 0.2] n.s. | -2.9 [-4.4, -1.4] |
-| GSM8K | 1 | flips | 2% | +3.9 [2.3, 5.5] | +3.9 [2.3, 5.5] |  |  |
-| GSM8K | 1 | flips | 5% | +8.2 [6.5, 10.0] | +8.2 [6.5, 10.0] |  |  |
+| GSM8K | 1 | flips | 2% | +2.5 [1.0, 4.1] | +3.9 [2.3, 5.5] | +2.8 [1.0, 4.4] | +0.9 [-0.9, 2.7] n.s. |
+| GSM8K | 1 | flips | 5% | +7.1 [5.3, 8.8] | +8.2 [6.5, 10.0] | +7.1 [5.1, 8.9] | +5.9 [3.9, 7.9] |
 | GSM8K | 1 | flips | 10% | +14.1 [12.1, 16.0] | +14.7 [12.6, 16.7] | +14.7 [12.6, 16.8] | +12.8 [10.6, 15.0] |
-| GSM8K | 1 | writing | 2% | +2.0 [0.4, 3.6] | +2.0 [0.4, 3.6] |  |  |
-| GSM8K | 1 | writing | 5% | +6.4 [4.6, 8.1] | +6.4 [4.6, 8.1] |  |  |
+| GSM8K | 1 | writing | 2% | +0.3 [-1.4, 1.8] n.s. | +2.0 [0.4, 3.6] | -0.1 [-1.8, 1.6] n.s. | -1.2 [-3.1, 0.6] n.s. |
+| GSM8K | 1 | writing | 5% | +5.2 [3.6, 6.9] | +6.4 [4.6, 8.1] | +5.6 [3.7, 7.5] | +3.8 [1.8, 5.7] |
 | GSM8K | 1 | writing | 10% | +11.7 [9.7, 13.6] | +12.2 [10.1, 14.3] | +12.2 [10.1, 14.3] | +10.5 [8.3, 12.7] |
-| GSM8K | 1 | OCR | 2% | +1.2 [-0.5, 2.8] n.s. | +1.2 [-0.5, 2.8] n.s. |  |  |
-| GSM8K | 1 | OCR | 5% | +3.2 [1.4, 5.0] | +3.2 [1.4, 5.0] |  |  |
+| GSM8K | 1 | OCR | 2% | +0.1 [-1.5, 1.7] n.s. | +1.2 [-0.5, 2.8] n.s. | +0.1 [-1.7, 1.9] n.s. | -0.9 [-2.8, 0.9] n.s. |
+| GSM8K | 1 | OCR | 5% | +2.8 [1.0, 4.5] | +3.2 [1.4, 5.0] | +2.8 [0.9, 4.8] | +2.3 [0.3, 4.3] |
 | GSM8K | 1 | OCR | 10% | +5.2 [3.3, 7.1] | +5.0 [2.9, 7.1] | +5.9 [3.8, 8.1] | +4.8 [2.7, 6.9] |
 | GSM8K | 2 | clean | 0% | -1.0 [-2.3, 0.4] n.s. | -0.9 [-2.4, 0.6] n.s. | -0.8 [-2.2, 0.7] n.s. | -1.2 [-2.8, 0.3] n.s. |
-| GSM8K | 2 | flips | 2% | +2.7 [1.1, 4.3] | +2.7 [1.1, 4.3] |  |  |
-| GSM8K | 2 | flips | 5% | +8.1 [6.1, 10.0] | +8.1 [6.1, 10.0] |  |  |
+| GSM8K | 2 | flips | 2% | +2.5 [1.0, 4.1] | +2.7 [1.1, 4.3] | +2.8 [1.1, 4.6] | +2.1 [0.4, 3.8] |
+| GSM8K | 2 | flips | 5% | +8.4 [6.6, 10.2] | +8.1 [6.1, 10.0] | +8.5 [6.6, 10.4] | +8.7 [6.8, 10.6] |
 | GSM8K | 2 | flips | 10% | +16.2 [14.1, 18.2] | +16.5 [14.4, 18.7] | +16.2 [14.0, 18.3] | +15.8 [13.6, 17.9] |
-| GSM8K | 2 | writing | 2% | +3.2 [1.6, 4.9] | +3.2 [1.6, 4.9] |  |  |
-| GSM8K | 2 | writing | 5% | +7.8 [5.8, 9.7] | +7.8 [5.8, 9.7] |  |  |
+| GSM8K | 2 | writing | 2% | +3.0 [1.5, 4.5] | +3.2 [1.6, 4.9] | +3.5 [1.8, 5.1] | +2.2 [0.5, 3.9] |
+| GSM8K | 2 | writing | 5% | +7.6 [5.8, 9.5] | +7.8 [5.8, 9.7] | +7.3 [5.4, 9.4] | +7.7 [5.8, 9.7] |
 | GSM8K | 2 | writing | 10% | +12.7 [10.7, 14.8] | +12.5 [10.3, 14.6] | +12.7 [10.5, 14.9] | +13.0 [10.8, 15.2] |
-| GSM8K | 2 | OCR | 2% | +0.6 [-1.2, 2.3] n.s. | +0.6 [-1.2, 2.3] n.s. |  |  |
-| GSM8K | 2 | OCR | 5% | +5.0 [3.0, 7.1] | +5.0 [3.0, 7.1] |  |  |
+| GSM8K | 2 | OCR | 2% | +0.6 [-1.0, 2.1] n.s. | +0.6 [-1.2, 2.3] n.s. | +0.9 [-0.8, 2.6] n.s. | +0.3 [-1.4, 2.0] n.s. |
+| GSM8K | 2 | OCR | 5% | +5.1 [3.2, 7.0] | +5.0 [3.0, 7.1] | +5.1 [3.1, 7.2] | +5.1 [3.0, 7.1] |
 | GSM8K | 2 | OCR | 10% | +4.5 [2.6, 6.4] | +4.8 [2.8, 6.8] | +4.3 [2.2, 6.3] | +4.3 [2.2, 6.4] |
 | CSQA | 1 | clean | 0% | -0.2 [-1.3, 0.8] n.s. | -0.2 [-1.3, 1.0] n.s. | -0.4 [-1.5, 0.8] n.s. | -0.2 [-1.3, 1.0] n.s. |
-| CSQA | 1 | flips | 2% | +1.4 [-0.0, 2.8] n.s. | +1.4 [-0.0, 2.8] n.s. |  |  |
-| CSQA | 1 | flips | 5% | +3.8 [2.2, 5.5] | +3.8 [2.2, 5.5] |  |  |
+| CSQA | 1 | flips | 2% | +1.5 [0.2, 2.8] | +1.4 [-0.0, 2.8] n.s. | +1.5 [0.1, 2.9] | +1.6 [0.2, 3.0] |
+| CSQA | 1 | flips | 5% | +3.7 [2.1, 5.3] | +3.8 [2.2, 5.5] | +3.6 [2.0, 5.2] | +3.7 [2.1, 5.3] |
 | CSQA | 1 | flips | 10% | +9.4 [7.5, 11.4] | +9.3 [7.3, 11.3] | +9.6 [7.5, 11.6] | +9.4 [7.4, 11.5] |
-| CSQA | 1 | writing | 2% | +0.1 [-1.4, 1.4] n.s. | +0.1 [-1.4, 1.4] n.s. |  |  |
-| CSQA | 1 | writing | 5% | +2.8 [1.2, 4.3] | +2.8 [1.2, 4.3] |  |  |
+| CSQA | 1 | writing | 2% | +0.2 [-1.1, 1.6] n.s. | +0.1 [-1.4, 1.4] n.s. | +0.3 [-1.1, 1.7] n.s. | +0.4 [-1.0, 1.7] n.s. |
+| CSQA | 1 | writing | 5% | +3.0 [1.5, 4.5] | +2.8 [1.2, 4.3] | +3.3 [1.7, 4.9] | +2.9 [1.3, 4.5] |
 | CSQA | 1 | writing | 10% | +6.9 [5.0, 8.8] | +6.4 [4.3, 8.4] | +6.8 [4.8, 8.8] | +7.5 [5.4, 9.5] |
-| CSQA | 1 | OCR | 2% | -0.0 [-1.4, 1.4] n.s. | -0.0 [-1.4, 1.4] n.s. |  |  |
-| CSQA | 1 | OCR | 5% | +1.7 [0.1, 3.4] | +1.7 [0.1, 3.4] |  |  |
+| CSQA | 1 | OCR | 2% | +0.5 [-0.8, 1.8] n.s. | -0.0 [-1.4, 1.4] n.s. | +1.1 [-0.2, 2.5] n.s. | +0.5 [-0.9, 1.8] n.s. |
+| CSQA | 1 | OCR | 5% | +1.8 [0.3, 3.3] | +1.7 [0.1, 3.4] | +1.6 [-0.0, 3.2] n.s. | +2.1 [0.4, 3.7] |
 | CSQA | 1 | OCR | 10% | +3.6 [1.8, 5.4] | +3.2 [1.2, 5.2] | +4.1 [2.2, 6.1] | +3.5 [1.5, 5.5] |
 | CSQA | 2 | clean | 0% | +6.1 [4.6, 7.7] | +6.3 [4.8, 7.9] | +6.0 [4.4, 7.6] | +6.1 [4.5, 7.7] |
-| CSQA | 2 | flips | 2% | +6.7 [5.1, 8.4] | +6.7 [5.1, 8.4] |  |  |
-| CSQA | 2 | flips | 5% | +10.4 [8.5, 12.3] | +10.4 [8.5, 12.3] |  |  |
+| CSQA | 2 | flips | 2% | +6.8 [5.2, 8.4] | +6.7 [5.1, 8.4] | +6.8 [5.1, 8.5] | +6.9 [5.2, 8.5] |
+| CSQA | 2 | flips | 5% | +10.5 [8.7, 12.4] | +10.4 [8.5, 12.3] | +10.7 [8.8, 12.6] | +10.5 [8.6, 12.4] |
 | CSQA | 2 | flips | 10% | +14.6 [12.6, 16.5] | +14.1 [12.1, 16.2] | +15.2 [13.1, 17.3] | +14.4 [12.3, 16.4] |
-| CSQA | 2 | writing | 2% | +8.1 [6.3, 9.9] | +8.1 [6.3, 9.9] |  |  |
-| CSQA | 2 | writing | 5% | +8.8 [6.9, 10.8] | +8.8 [6.9, 10.8] |  |  |
+| CSQA | 2 | writing | 2% | +8.4 [6.6, 10.2] | +8.1 [6.3, 9.9] | +8.7 [6.9, 10.5] | +8.4 [6.5, 10.2] |
+| CSQA | 2 | writing | 5% | +8.5 [6.7, 10.4] | +8.8 [6.9, 10.8] | +8.0 [6.1, 9.9] | +8.7 [6.9, 10.7] |
 | CSQA | 2 | writing | 10% | +14.4 [12.2, 16.5] | +14.8 [12.6, 17.0] | +14.4 [12.2, 16.6] | +13.8 [11.6, 16.0] |
-| CSQA | 2 | OCR | 2% | +6.7 [4.9, 8.5] | +6.7 [4.9, 8.5] |  |  |
-| CSQA | 2 | OCR | 5% | +7.6 [5.7, 9.6] | +7.6 [5.7, 9.6] |  |  |
+| CSQA | 2 | OCR | 2% | +6.4 [4.7, 8.1] | +6.7 [4.9, 8.5] | +6.1 [4.3, 7.9] | +6.3 [4.6, 8.1] |
+| CSQA | 2 | OCR | 5% | +7.5 [5.6, 9.4] | +7.6 [5.7, 9.6] | +7.9 [6.0, 9.8] | +6.9 [5.0, 8.9] |
 | CSQA | 2 | OCR | 10% | +8.6 [6.6, 10.6] | +8.5 [6.3, 10.6] | +8.1 [5.9, 10.2] | +9.2 [7.1, 11.3] |
 
 ### (i) counts: reader then LoRA against LoRA reading braille, ahead / level / behind
@@ -820,59 +836,59 @@ Rows at 2% and 5% below are reader seed 0 only until their "Reader seeds" column
 | Rate | Cells | Reader seeds averaged | Seed 0 | Seed 1 | Seed 2 |
 |---|---|---|---|---|---|
 | 0% | 4 | 1 / 2 / 1 | 1 / 3 / 0 | 1 / 3 / 0 | 1 / 2 / 1 |
-| 2% | 12 | 7 / 5 / 0 | 7 / 5 / 0 | 0 / 0 / 0 (none) | 0 / 0 / 0 (none) |
-| 5% | 12 | 12 / 0 / 0 | 12 / 0 / 0 | 0 / 0 / 0 (none) | 0 / 0 / 0 (none) |
+| 2% | 12 | 7 / 5 / 0 | 7 / 5 / 0 | 7 / 5 / 0 | 6 / 6 / 0 |
+| 5% | 12 | 12 / 0 / 0 | 12 / 0 / 0 | 11 / 1 / 0 | 12 / 0 / 0 |
 | 10% | 12 | 12 / 0 / 0 | 12 / 0 / 0 | 12 / 0 / 0 | 12 / 0 / 0 |
 
 ### (ii) reader then LoRA minus reader then stock
 
-40 cells: +2.9 to +11.6; smallest lower bound +1.0; cells whose interval contains zero: 0.
+40 cells: +2.7 to +11.6; smallest lower bound +0.9; cells whose interval contains zero: 0.
 
-Standard deviation across reader seeds (sample): reader then LoRA at most 1.62 (gsm8k_g1_p_0); reader then stock at most 1.25 (gsm8k_g1_p_0).
+Standard deviation across reader seeds (sample): reader then LoRA at most 1.65 (gsm8k_g1_w_2); reader then stock at most 1.57 (gsm8k_g1_p_2).
 
 ### (iii) and (iv) tab:curve, reader column on its seeds: reader then stock
 
 | Task | Grade | Noise | Rate | Pipeline | Reader (stock answers) | Fine-tuned (braille) | Reader minus pipeline | Reader minus fine-tuned | Reader seeds |
 |---|---|---|---|---|---|---|---|---|---|
 | GSM8K | 1 | clean | 0% | 81.5 | 78.0 | 86.0 | -3.5 [-4.5, -2.6] | -8.1 [-10.0, -6.1] | 0/1/2 |
-| GSM8K | 1 | flips | 2% | 61.4 | 75.5 | 78.5 | +14.1 [11.5, 16.8] | -3.0 [-5.2, -0.8] | 0 |
-| GSM8K | 1 | flips | 5% | 41.6 | 69.1 | 68.2 | +27.5 [24.6, 30.5] | +0.9 [-1.4, 3.3] n.s. | 0 |
+| GSM8K | 1 | flips | 2% | 61.4 | 74.1 | 78.5 | +12.7 [10.1, 15.3] | -4.4 [-6.6, -2.3] | 0/1/2 |
+| GSM8K | 1 | flips | 5% | 41.6 | 68.9 | 68.2 | +27.3 [24.4, 30.2] | +0.7 [-1.6, 3.0] n.s. | 0/1/2 |
 | GSM8K | 1 | flips | 10% | 21.2 | 59.1 | 51.0 | +37.9 [35.1, 40.6] | +8.1 [5.7, 10.4] | 0/1/2 |
-| GSM8K | 1 | writing | 2% | 63.1 | 74.5 | 78.6 | +11.4 [8.9, 13.9] | -4.0 [-6.2, -1.9] | 0 |
-| GSM8K | 1 | writing | 5% | 45.3 | 68.4 | 69.1 | +23.1 [20.2, 26.1] | -0.8 [-3.0, 1.6] n.s. | 0 |
+| GSM8K | 1 | writing | 2% | 63.1 | 73.0 | 78.6 | +9.9 [7.5, 12.4] | -5.6 [-7.6, -3.5] | 0/1/2 |
+| GSM8K | 1 | writing | 5% | 45.3 | 67.3 | 69.1 | +22.1 [19.3, 24.9] | -1.8 [-3.9, 0.4] n.s. | 0/1/2 |
 | GSM8K | 1 | writing | 10% | 23.5 | 56.1 | 51.1 | +32.6 [29.9, 35.3] | +5.0 [2.8, 7.2] | 0/1/2 |
-| GSM8K | 1 | OCR | 2% | 64.5 | 72.4 | 78.0 | +7.9 [5.5, 10.4] | -5.6 [-7.8, -3.4] | 0 |
-| GSM8K | 1 | OCR | 5% | 42.4 | 60.0 | 64.4 | +17.6 [14.8, 20.3] | -4.5 [-6.8, -2.1] | 0 |
+| GSM8K | 1 | OCR | 2% | 64.5 | 71.3 | 78.0 | +6.7 [4.4, 9.1] | -6.7 [-8.8, -4.6] | 0/1/2 |
+| GSM8K | 1 | OCR | 5% | 42.4 | 60.9 | 64.4 | +18.5 [15.8, 21.1] | -3.6 [-5.7, -1.4] | 0/1/2 |
 | GSM8K | 1 | OCR | 10% | 26.6 | 49.2 | 50.8 | +22.5 [20.1, 25.0] | -1.7 [-3.9, 0.6] n.s. | 0/1/2 |
 | GSM8K | 2 | clean | 0% | 80.7 | 80.0 | 84.0 | -0.8 [-1.7, 0.2] n.s. | -4.0 [-6.0, -2.0] | 0/1/2 |
-| GSM8K | 2 | flips | 2% | 63.7 | 75.9 | 76.9 | +12.2 [9.6, 14.8] | -1.0 [-3.2, 1.2] n.s. | 0 |
-| GSM8K | 2 | flips | 5% | 40.1 | 68.4 | 64.1 | +28.3 [25.4, 31.2] | +4.2 [2.0, 6.6] | 0 |
+| GSM8K | 2 | flips | 2% | 63.7 | 76.4 | 76.9 | +12.7 [10.2, 15.1] | -0.5 [-2.6, 1.6] n.s. | 0/1/2 |
+| GSM8K | 2 | flips | 5% | 40.1 | 68.9 | 64.1 | +28.8 [26.0, 31.6] | +4.7 [2.6, 7.0] | 0/1/2 |
 | GSM8K | 2 | flips | 10% | 22.9 | 59.9 | 47.3 | +37.0 [34.2, 39.8] | +12.7 [10.4, 14.9] | 0/1/2 |
-| GSM8K | 2 | writing | 2% | 63.3 | 75.7 | 75.3 | +12.4 [9.9, 14.8] | +0.4 [-1.8, 2.6] n.s. | 0 |
-| GSM8K | 2 | writing | 5% | 44.9 | 68.3 | 64.0 | +23.4 [20.6, 26.3] | +4.3 [2.0, 6.5] | 0 |
+| GSM8K | 2 | writing | 2% | 63.3 | 75.6 | 75.3 | +12.3 [9.9, 14.6] | +0.3 [-1.8, 2.4] n.s. | 0/1/2 |
+| GSM8K | 2 | writing | 5% | 44.9 | 68.3 | 64.0 | +23.5 [20.8, 26.2] | +4.3 [2.1, 6.5] | 0/1/2 |
 | GSM8K | 2 | writing | 10% | 23.5 | 55.7 | 47.3 | +32.2 [29.5, 34.8] | +8.4 [6.1, 10.7] | 0/1/2 |
-| GSM8K | 2 | OCR | 2% | 63.7 | 71.0 | 75.0 | +7.3 [5.0, 9.6] | -4.0 [-6.2, -1.8] | 0 |
-| GSM8K | 2 | OCR | 5% | 47.0 | 64.1 | 62.3 | +17.1 [14.4, 19.8] | +1.8 [-0.7, 4.3] n.s. | 0 |
+| GSM8K | 2 | OCR | 2% | 63.7 | 71.3 | 75.0 | +7.6 [5.5, 9.8] | -3.6 [-5.7, -1.6] | 0/1/2 |
+| GSM8K | 2 | OCR | 5% | 47.0 | 64.3 | 62.3 | +17.3 [14.8, 19.9] | +2.0 [-0.2, 4.4] n.s. | 0/1/2 |
 | GSM8K | 2 | OCR | 10% | 29.0 | 50.1 | 48.5 | +21.1 [18.5, 23.7] | +1.5 [-0.5, 3.6] n.s. | 0/1/2 |
 | CSQA | 1 | clean | 0% | 68.1 | 67.9 | 74.9 | -0.2 [-0.7, 0.3] n.s. | -7.0 [-9.4, -4.7] | 0/1/2 |
-| CSQA | 1 | flips | 2% | 59.5 | 67.6 | 73.2 | +8.0 [5.7, 10.5] | -5.7 [-8.1, -3.2] | 0 |
-| CSQA | 1 | flips | 5% | 47.7 | 65.5 | 70.5 | +17.9 [14.8, 21.0] | -4.9 [-7.5, -2.3] | 0 |
+| CSQA | 1 | flips | 2% | 59.5 | 67.6 | 73.2 | +8.0 [5.6, 10.5] | -5.7 [-8.1, -3.2] | 0/1/2 |
+| CSQA | 1 | flips | 5% | 47.7 | 65.5 | 70.5 | +17.8 [14.9, 20.9] | -5.0 [-7.5, -2.4] | 0/1/2 |
 | CSQA | 1 | flips | 10% | 36.0 | 63.5 | 63.5 | +27.5 [24.2, 30.7] | -0.0 [-2.8, 2.8] n.s. | 0/1/2 |
-| CSQA | 1 | writing | 2% | 60.3 | 66.5 | 74.0 | +6.2 [4.0, 8.4] | -7.5 [-9.9, -5.1] | 0 |
-| CSQA | 1 | writing | 5% | 49.0 | 65.7 | 70.7 | +16.7 [13.6, 19.8] | -5.1 [-7.6, -2.5] | 0 |
+| CSQA | 1 | writing | 2% | 60.3 | 66.6 | 74.0 | +6.3 [4.1, 8.5] | -7.4 [-9.7, -5.1] | 0/1/2 |
+| CSQA | 1 | writing | 5% | 49.0 | 66.1 | 70.7 | +17.1 [14.1, 20.1] | -4.6 [-7.1, -2.2] | 0/1/2 |
 | CSQA | 1 | writing | 10% | 38.7 | 63.1 | 64.5 | +24.4 [21.1, 27.6] | -1.4 [-4.0, 1.1] n.s. | 0/1/2 |
-| CSQA | 1 | OCR | 2% | 62.1 | 66.8 | 73.7 | +4.8 [2.5, 7.0] | -6.9 [-9.3, -4.5] | 0 |
-| CSQA | 1 | OCR | 5% | 54.5 | 63.1 | 71.0 | +8.7 [5.9, 11.4] | -7.9 [-10.5, -5.3] | 0 |
+| CSQA | 1 | OCR | 2% | 62.1 | 66.6 | 73.7 | +4.5 [2.3, 6.8] | -7.1 [-9.4, -4.7] | 0/1/2 |
+| CSQA | 1 | OCR | 5% | 54.5 | 63.4 | 71.0 | +8.9 [6.2, 11.5] | -7.6 [-10.2, -5.2] | 0/1/2 |
 | CSQA | 1 | OCR | 10% | 40.2 | 56.9 | 64.9 | +16.7 [13.7, 19.7] | -8.0 [-10.7, -5.4] | 0/1/2 |
 | CSQA | 2 | clean | 0% | 68.1 | 68.0 | 69.4 | -0.0 [-0.5, 0.5] n.s. | -1.4 [-3.8, 1.1] n.s. | 0/1/2 |
-| CSQA | 2 | flips | 2% | 59.1 | 67.6 | 68.2 | +8.4 [6.0, 11.0] | -0.6 [-3.1, 1.9] n.s. | 0 |
-| CSQA | 2 | flips | 5% | 46.7 | 65.8 | 63.8 | +19.1 [16.0, 22.2] | +1.9 [-0.8, 4.6] n.s. | 0 |
+| CSQA | 2 | flips | 2% | 59.1 | 67.4 | 68.2 | +8.2 [5.8, 10.7] | -0.8 [-3.3, 1.8] n.s. | 0/1/2 |
+| CSQA | 2 | flips | 5% | 46.7 | 66.0 | 63.8 | +19.3 [16.3, 22.3] | +2.2 [-0.5, 4.8] n.s. | 0/1/2 |
 | CSQA | 2 | flips | 10% | 36.8 | 63.3 | 57.8 | +26.5 [23.1, 29.8] | +5.5 [2.7, 8.2] | 0/1/2 |
-| CSQA | 2 | writing | 2% | 61.3 | 68.1 | 67.0 | +6.8 [4.7, 9.0] | +1.1 [-1.5, 3.7] n.s. | 0 |
-| CSQA | 2 | writing | 5% | 49.6 | 65.6 | 65.6 | +16.0 [12.9, 18.9] | -0.0 [-2.7, 2.8] n.s. | 0 |
+| CSQA | 2 | writing | 2% | 61.3 | 68.0 | 67.0 | +6.7 [4.6, 8.9] | +1.0 [-1.5, 3.6] n.s. | 0/1/2 |
+| CSQA | 2 | writing | 5% | 49.6 | 65.9 | 65.6 | +16.2 [13.3, 19.2] | +0.2 [-2.4, 2.9] n.s. | 0/1/2 |
 | CSQA | 2 | writing | 10% | 37.3 | 62.5 | 57.8 | +25.1 [21.8, 28.4] | +4.6 [1.9, 7.4] | 0/1/2 |
-| CSQA | 2 | OCR | 2% | 61.2 | 67.1 | 68.2 | +5.9 [3.7, 8.1] | -1.1 [-3.7, 1.6] n.s. | 0 |
-| CSQA | 2 | OCR | 5% | 52.8 | 64.9 | 66.2 | +12.1 [9.3, 14.9] | -1.3 [-4.0, 1.5] n.s. | 0 |
+| CSQA | 2 | OCR | 2% | 61.2 | 66.7 | 68.2 | +5.5 [3.5, 7.6] | -1.5 [-4.1, 1.1] n.s. | 0/1/2 |
+| CSQA | 2 | OCR | 5% | 52.8 | 64.2 | 66.2 | +11.4 [8.7, 14.1] | -2.0 [-4.7, 0.8] n.s. | 0/1/2 |
 | CSQA | 2 | OCR | 10% | 42.3 | 57.2 | 59.5 | +15.0 [11.9, 18.0] | -2.3 [-5.0, 0.4] n.s. | 0/1/2 |
 
 ### (iii) reader then stock: ranges and counts
@@ -880,6 +896,6 @@ Standard deviation across reader seeds (sample): reader then LoRA at most 1.62 (
 | Rate | Cells | Reader minus pipeline, range | Smallest lower bound | Reader against fine-tuned reading braille: ahead / level / behind |
 |---|---|---|---|---|
 | 0% | 4 | -3.5 to -0.0 | -4.5 | 0 / 1 / 3 |
-| 2% | 12 | +4.8 to +14.1 | +2.5 | 0 / 5 / 7 |
-| 5% | 12 | +8.7 to +28.3 | +5.9 | 2 / 6 / 4 |
+| 2% | 12 | +4.5 to +12.7 | +2.3 | 0 / 5 / 7 |
+| 5% | 12 | +8.9 to +28.8 | +6.2 | 2 / 6 / 4 |
 | 10% | 12 | +15.0 to +37.9 | +11.9 | 6 / 5 / 1 |
