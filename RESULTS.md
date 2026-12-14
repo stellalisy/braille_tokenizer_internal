@@ -702,3 +702,24 @@ Qwen3-1.7B answers at 8,192 tokens, reader seed 0, gate exactly as fit before, L
 - Gated minus LoRA: at 2% LoRA ahead in 7 of 12 (all six Grade 1 cells and Grade 2 GSM8K OCR; 3.4 to 7.4 points), 5 ties. At 5% LoRA ahead in 4 (Grade 1 GSM8K OCR and all Grade 1 CSQA; 4.3 to 8.3), 6 ties, ours ahead in 2 (Grade 2 GSM8K flips +4.1 [1.8, 6.4], writing +3.4 [1.2, 5.7]).
 - Dev only (detection, no answers): no threshold removes the 2% misses. Grade 1: 8.9% missed as fit; 6.8% at 10% clean false alarms. Grade 2: 20.0% as fit; 14.1% at 14.5% clean false alarms.
 - Phase A pipeline answers for flips at 2% and 5% came from older answering code (clean CSQA 47.4 against 68.1 now) and were re-answered.
+
+## Reading versus answering: LoRA answers from our decoder's print (2026-12-14)
+
+Noise-trained plain LoRA of the matching grade, 3 seeds averaged per item, 8,192 tokens, reader seed 0, gate as fit, paired bootstrap (10k, seed 0). Full 40-cell table with intervals and gated columns: `docs/reports/decoder_ablation.md`, section "Reading versus answering" (commit 491b095). Runs: `exp/phaseC/g{1,2}_plainnz_lora_s{0,1,2}/{eval_dec,eval_dec_curve,eval_gated_rules}`, `exp/nc/ablation/read_vs_answer.json`. Scripts: `scripts/nc_rva_{inputs,ci}.py`, `scripts/nc_rva_job.sh`. liblouis 3.32.0. 7.6 GPU-hours.
+
+Answering gain of the LoRA on print (LoRA mean minus stock): GSM8K G1 89.0 vs 83.0 (+6.0 [4.2, 7.9]), G2 86.5 vs 83.0 (+3.5 [1.5, 5.4]; seed 1 is an outlier at 81.9 against 89.4 and 88.2); CSQA G1 75.0 vs 68.3 (+6.7 [4.5, 9.1]), G2 75.8 vs 68.3 (+7.5 [5.2, 9.8]).
+
+Decoder then LoRA against LoRA reading the braille itself (ahead / level / behind):
+
+| Rate | Cells | Decoder then LoRA | Gated then LoRA |
+|---|---|---|---|
+| 0% | 4 | 1 / 3 / 0 | 2 / 2 / 0 |
+| 2% | 12 | 7 / 5 / 0 | 7 / 5 / 0 |
+| 5% | 12 | 12 / 0 / 0 | 12 / 0 / 0 |
+| 10% | 12 | 12 / 0 / 0 | 12 / 0 / 0 |
+
+- Reading gain at 5% and 10%: +1.7 to +16.5, all intervals exclude zero. The five level cells at 2% are the two GSM8K OCR cells and the three Grade 1 CSQA cells.
+- Decoder then LoRA beats decoder then stock by 2.9 to 11.7 points in all 40 cells; it is the best system measured at every rate.
+- Grade 2 LoRA reading clean CSQA braille scores 69.4, 6.4 below its print score; through the decoder 75.7.
+- On clean GSM8K both readers lose about 3 points against LoRA-on-print (decoder 2.6 and 3.4, LoRA 3.0 and 2.5).
+- Gate with LoRA answering: +2.3 [1.4, 3.3] on clean G1 GSM8K, +1.6 [0.8, 2.5] on G2; still about -1.0 on G2 GSM8K at 2% writing and OCR.

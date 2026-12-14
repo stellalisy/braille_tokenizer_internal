@@ -1009,3 +1009,11 @@ Consequence for framing, my reading: "correct before translating" stands (reader
 - Against fine-tuning the decoder's standing improves with noise rate: behind in 7 of 12 at 2%, 4 behind / 2 ahead at 5%, 6 ahead / 1 behind at 10%. The paper now says this plainly (results, discussion, limitations). The 2% and 5% comparisons use one reader seed and the gated system.
 - Paper: new paragraph "Lighter noise", gate paragraph rewritten, appendix Table tab:curve.
 - Open idea: fine-tuning's low-noise lead is partly its clean-braille lead (86.0 against 81.5 for rules on Grade 1 GSM8K), i.e. it is a better answerer, not only a better reader. Feeding the decoder's print to the fine-tuned model would separate the two.
+
+## 2026-12-14: the LoRA's low-noise lead is answering, not reading
+
+- With the noise-trained LoRA answering in both arms, our decoder's print beats the LoRA's own braille reading in 32 of 40 cells and ties in 8 (RESULTS.md, "Reading versus answering"). The LoRA's training text includes GSM8K and CSQA train questions and it answers print 3.5 to 7.5 points better than the stock model.
+- Framing change: the comparison with fine-tuning is now made with the answerer fixed. Abstract and contribution 2 state "never worse, better in 32 of 40". The decoder-then-stock vs LoRA table stays in the paper as the mixed comparison, explained by the answering gain.
+- Caveats kept in the paper: one reader seed; at 0% and 2% the reading advantage is level in 8 of 16 cells.
+- Paper: new paragraph "Reading versus answering", appendix Table tab:rva, discussion and limitation rewritten.
+- No further experiments planned before the deadline; remaining time goes to a read-through.
