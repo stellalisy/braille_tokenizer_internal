@@ -977,3 +977,16 @@ What the short version changes, and nothing else:
 The short file is generated from the long one by `scripts/paper_mkshort.py` (run in the folder holding `paper.tex`; it writes `short.tex`), so the two cannot drift as long as edits go into the long file and the script is rerun.
 
 Layout fixes made in both versions: the scoring equation in Section 3.1 overflowed the column by 151pt and is now split over three lines; the Chinese table and the ablation table overflowed their column and have shorter row labels; one missing comma in the Chinese results.
+
+## 2026-12-14: paper reframed (Stella's decisions)
+
+Stella rejected the framing "a frozen LLM as prior matches or beats fine-tuning it" as weak and over-qualified, said the contributions were a list of results, and set the scope: only noisy braille matters; clean braille goes to rules, at most behind a clean-versus-noisy classifier. She also rejected the "where it loses" list (clean braille, the 235B "corrector", speed compared with answering time). She approved this plan:
+
+- **What we propose:** correct braille in braille, before translating it. Back-translation is a hard decision per cell; after it the information needed to fix a wrong dot is gone, so correcting print fails (at most 2% of the GSM8K loss recovered).
+- **Contributions:** (1) the task, braille that rules cannot read (cell noise, photographs, tone-dropped Chinese), on which rules plus an LLM collapse at every size; (2) the method, a reader with an error channel, a braille prior and an optional print prior; (3) the finding, which prior carries the information (braille prior for damaged English, print prior for Chinese).
+- **Dropped from the main text:** the "where it falls short" contribution, the clean rows of Table tab:nc, the clean-braille comparison with fine-tuning, and the reading-time versus answering-time comparison. Clean results stay in RESULTS.md and in one Limitations paragraph. The braille-token study is in Appendix A with one results paragraph in the main text.
+- **Terms:** "corrector" is no longer used. It was never prior work or a trained model: it is an LLM (Qwen3 1.7B, Llama, or Qwen3-235B) prompted to fix the back-translated text.
+
+`acl_latex.tex` is now this version (title: "Reading Braille That Rules Cannot Read"). The separate `acl_latex_short.tex` and `scripts/paper_mkshort.py` are removed; the previous long text is in the Overleaf history at `b7163d4`.
+
+Evidence still owed for contribution (3): the split between priors is measured only on dev words (no priors 81.9, braille prior 92.0, LLM 93.2, both 94.4). A helper is measuring it on test question answering, together with a clean-versus-noisy gate (report will be `docs/reports/decoder_ablation.md`). The paper's wording on (3) and the Limitations sentence about the gate are to be updated from that report.
