@@ -1081,3 +1081,7 @@ Stella asked for a full rewrite around three field-level claims and gave the tit
 ## 2026-12-14 13:55 PST: three reader seeds complete, paper updated
 
 All 40 conditions now have three reader seeds for the fixed-answerer and reader-versus-pipeline comparisons. `main.tex` (Overleaf 7af1065) uses the seed averages in tab:rva, tab:rva-counts and the text; tab:curve gains a "Reader (3 seeds)" column and keeps the seed-0 Reader and Gated columns so the gate's cost is read on one seed. The old file `acl_latex.tex` is not updated. Experiments are finished; no jobs are running.
+
+## 2026-12-14 14:10 PST: re-read of main.tex, issues fixed
+
+Changes to `main.tex`: a results figure (accuracy against damage rate, Grade 2 flips, four systems) replaces the ahead / level / behind table, whose counts stay in RESULTS.md; Chinese is its own section; the main text says damage throughout; the fine-tuned LLM is defined in the introduction; related work states three firsts (damage measured on LLM answers, an LLM as the prior of a braille reader, fixed-answerer comparison of readers); a recommendation closes the prior section; the gate paragraph and Limitations are shortened (the 2% gate detail and the candidate ceiling now live in Limitations). Open: no table puts the 235B answerer next to the two small models; the reader's size and training cost are not stated.
