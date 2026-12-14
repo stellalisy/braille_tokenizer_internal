@@ -1077,3 +1077,7 @@ The fixed-answerer comparison now has three reader seeds at clean and 10% noise.
 ## 2026-12-14 13:10 PST: paper rewritten from a new outline
 
 Stella asked for a full rewrite around three field-level claims and gave the title "Model-Agnostic Braille Reader from Language Priors". New file `main.tex` in the Overleaf project (ee7ec29); `acl_latex.tex` is kept unchanged as the previous version. The main text is organized by claim: the problem is damaged braille; correction has to happen in braille; reading is not answering; the prior does the reading; each of the first and third ends with a recommendation to the field. Preamble and appendix were carried over from `acl_latex.tex` unchanged apart from the title. Numbers are those already recorded in RESULTS.md; no new results.
+
+## 2026-12-14 13:55 PST: three reader seeds complete, paper updated
+
+All 40 conditions now have three reader seeds for the fixed-answerer and reader-versus-pipeline comparisons. `main.tex` (Overleaf 7af1065) uses the seed averages in tab:rva, tab:rva-counts and the text; tab:curve gains a "Reader (3 seeds)" column and keeps the seed-0 Reader and Gated columns so the gate's cost is read on one seed. The old file `acl_latex.tex` is not updated. Experiments are finished; no jobs are running.

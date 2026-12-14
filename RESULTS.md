@@ -733,3 +733,14 @@ Full tables: `docs/reports/decoder_ablation.md`, section "Three reader seeds" (c
 - Over all 40 conditions: 32 ahead, 7 level, 1 behind. Over the 36 damaged conditions: 31 ahead, 5 level, 0 behind.
 - Reader then LoRA minus reader then stock: +2.9 to +11.6 in all 40 conditions, every interval above zero.
 - Standard deviation over reader seeds: at most 1.62 points (clean Grade 1 GSM8K); at 10% noise at most 1.19.
+
+## Three reader seeds, final: all 40 conditions (2026-12-14)
+
+Supersedes the interim entry above. Full tables: `docs/reports/decoder_ablation.md`, section "Three reader seeds" (commit d8184cc); intervals in `exp/nc/ablation/seeds3.json`; scripts `scripts/nc_seeds3_job.sh`, `scripts/nc_seeds3_ci.py`. Reader averaged per item over training seeds 0, 1, 2; LoRA over its three seeds; paired bootstrap, 10,000 resamples, seed 0. GPU time 41.1 hours (decoding 27.4, LoRA answering 13.4, stock answering 0.4).
+
+- Reader then LoRA against LoRA reading braille (ahead / level / behind): 0% 1 / 2 / 1; 2% 7 / 5 / 0; 5% 12 / 0 / 0; 10% 12 / 0 / 0. Lead 1.8 to 10.5 points at 5%, 3.6 to 16.2 at 10%, up to 8.4 at 2%. The one cell behind is clean Grade 1 GSM8K, -1.2 [-2.5, -0.0].
+- Reader then LoRA minus reader then stock: +2.7 to +11.6 in all 40 conditions, every interval above zero.
+- Reader then stock minus pipeline, no gate: 2% +4.5 to +12.7; 5% +8.9 to +28.8; 10% +15.0 to +37.9.
+- Reader then stock against LoRA reading braille (ahead / level / behind): 2% 0 / 5 / 7 (LoRA ahead by 3.6 to 7.4); 5% 2 / 6 / 4; 10% 6 / 5 / 1.
+- Standard deviation over reader seeds: at most 1.65 points (Grade 1 GSM8K, 2% writing).
+- Not run on seeds 1 and 2: the component ablation and the gate. Those numbers remain reader seed 0.
