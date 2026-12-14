@@ -1031,3 +1031,8 @@ Consequence for framing, my reading: "correct before translating" stands (reader
 - Cut, by name: the limitations sentence "A fine-tuned model reads and answers in one pass" (Stella had objected to speed as a limitation); decoding time is now one sentence in Method. Old discussion paragraphs "Decoding and fine-tuning", "Why decoding helps most on numbers" and "New braille tokens are not needed" were merged into the new discussion and results.
 - New main-text Table (tab:rva-counts) counts conditions ahead / level / behind against fine-tuned reading.
 - Previous version: Overleaf c2ba73f.
+
+## 2026-12-14: two number fixes in the paper
+
+- The noise-trained LoRA drew its training noise rate from U[0, 0.15] (NOTES, Phase C noise-trained LoRA setup; `--train-noise 0.15`). The paper said "rates up to 10%"; corrected to 0 to 15% in both places. The baseline therefore saw every test rate in training.
+- Stock print GSM8K differs by run (82.4 to 83.0); the setup section now says each table uses its own run's print score. Still open: "5,078" (render check) against 5,080 (2 x 2,540) question counts; which 8B model is the print prior in the 235B paragraph; reader spread 1.2 against 1.3.
