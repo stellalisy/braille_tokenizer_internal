@@ -723,3 +723,13 @@ Decoder then LoRA against LoRA reading the braille itself (ahead / level / behin
 - Grade 2 LoRA reading clean CSQA braille scores 69.4, 6.4 below its print score; through the decoder 75.7.
 - On clean GSM8K both readers lose about 3 points against LoRA-on-print (decoder 2.7 and 3.4, LoRA 3.0 and 2.5).
 - Gate with LoRA answering: +2.3 [1.4, 3.3] on clean G1 GSM8K, +1.6 [0.8, 2.5] on G2; still about -1.0 on G2 GSM8K at 2% writing and OCR.
+
+## Three reader seeds, interim: clean and 10% noise (2026-12-14)
+
+Full tables: `docs/reports/decoder_ablation.md`, section "Three reader seeds" (commit a37dc94). Reader averaged per item over training seeds 0, 1, 2; LoRA over its three seeds; paired bootstrap, 10,000 resamples, seed 0. Rows at 2% and 5% still have reader seed 0 only.
+
+- Reader then LoRA minus LoRA reading braille, 10% noise: ahead in 12 of 12 conditions on the seed average and on each reader seed, by 3.6 to 16.2 points.
+- Clean braille: 1 ahead / 2 level / 1 behind (was 1 / 3 / 0 on seed 0). Grade 1 GSM8K is behind by 1.2 [-2.5, -0.0]; seed 0 was the best of the three there (+0.4, -1.2, -2.9). Grade 2 CommonsenseQA ahead by 6.1 [4.6, 7.7].
+- Over all 40 conditions: 32 ahead, 7 level, 1 behind. Over the 36 damaged conditions: 31 ahead, 5 level, 0 behind.
+- Reader then LoRA minus reader then stock: +2.9 to +11.6 in all 40 conditions, every interval above zero.
+- Standard deviation over reader seeds: at most 1.62 points (clean Grade 1 GSM8K); at 10% noise at most 1.19.
