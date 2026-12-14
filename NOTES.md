@@ -1047,3 +1047,13 @@ The full pre-prune paper is kept at `docs/paper_snapshots/acl_latex_054c8f3_full
 - Main text: the sentence on 64 candidates narrowing the one loss at 10% noise; the stock-tokenizer cost sentence; pointers to the removed appendix; "position maps" and "distillation loss" in the training-data paragraph.
 Kept in the appendix: token summary paragraph, prompts/decoding/scoring, six supporting tables (stock models clean, pipeline under noise for Llama and thinking, pipeline input quality, reader components, 2% and 5% noise, fixed-answerer comparison), reproducibility.
 All removed results remain in RESULTS.md and docs/reports/.
+
+## 2026-12-14: number audit applied to the paper
+
+Source: `docs/reports/paper_number_audit.md` (commit 6ff007f), recomputed from stored per-item files.
+- Run-to-run variation, not errors: stock print GSM8K 82.79 / 83.02 / 82.41 / 82.94 and clean pipeline 81.80 / 81.43 against 81.50 / 80.74 are separate runs with identical prompts (180 to 450 of 1,319 GSM8K responses differ between runs; up to 0.7 points). Each table keeps its own run's value.
+- Fixed in the paper: "5,078 questions" to 2,540 questions in both grades; the 235B answering runs used Llama 3.1 8B as print prior; seed spread is a standard deviation (1.2 noisy, 1.3 with clean); three-seed GSM8K recovery 39% to 62%; reader's lead over correctors 8 to 44 points; gate sends 13% to 33% in Grade 2; photograph corrector 48.0 / 40.9 (run B) with difference -10.7 [-15.0, -6.4] in Grade 1 and not significant in Grade 2; eleven table cells off by 0.1 from double rounding in tab:ablation, tab:curve, tab:rva.
+- Claim weakened: correcting the print recovers "at most 9%" of the GSM8K loss, not 2%. 2% holds for the spell checker and the second correction prompt; the first prompt with Llama reaches 9.3%.
+- "About a quarter at 2% in both models" was 18% for Llama Grade 2; the sentence now gives the Qwen figures and points to the Llama table.
+- Confirmed: all six noise-trained LoRA models drew rates from U[0, 0.15] over the three profiles.
+- The helper's `decoder_ablation.md` tables carry the same double-rounding errors and one wrong sentence about Phase A answers; the JSON files are correct.
