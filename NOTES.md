@@ -1061,3 +1061,7 @@ Source: `docs/reports/paper_number_audit.md` (commit 6ff007f), recomputed from s
 ## 2026-12-14: 235B-as-corrector baseline removed from the paper (Stella)
 
 Stella: "this should be COMPLETELY removed, no one asked for this baseline and you added it for no reasons, our model is way smaller than 235B". Removed every use of Qwen3-235B as a corrector of liblouis output or of our reader's output: the photograph comparison (48.0 / 40.9 against the reader, and 235B starting from the reader's output), the question-answering comparison (reader ahead by 3 to 19 and 14 to 30 points), the abstract clause, the discussion clause and the limitations clause. Qwen3-235B remains only as an answering model (pipeline loses about half; reader recovers 55 to 87% and 33 to 56%). The results stay in RESULTS.md. Rule going forward: do not add baselines nobody asked for, in particular models far larger than ours.
+
+## 2026-12-14: two unrequested comparisons removed (Stella)
+
+Removed from the paper: the "Word reader" column of the main noise table (an earlier version of our own system) and the "liblouis + Qwen3 1.7B rewrite" row of the Chinese table. Kept by her decision: Qwen with thinking on, Unicode braille rows, and Qwen3-235B as an answering model. Results stay in RESULTS.md.
