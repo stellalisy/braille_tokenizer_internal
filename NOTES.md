@@ -1065,3 +1065,7 @@ Stella: "this should be COMPLETELY removed, no one asked for this baseline and y
 ## 2026-12-14: two unrequested comparisons removed (Stella)
 
 Removed from the paper: the "Word reader" column of the main noise table (an earlier version of our own system) and the "liblouis + Qwen3 1.7B rewrite" row of the Chinese table. Kept by her decision: Qwen with thinking on, Unicode braille rows, and Qwen3-235B as an answering model. Results stay in RESULTS.md.
+
+## 2026-12-14: variants of our own system removed from the paper (Stella)
+
+Removed: Chinese table rows "Ours, top reading", "Ours, 1.7B prior, k=16", "Ours, 8B prior, k=16" (the table keeps the two 64-candidate, three-seed readers); the BLEU column of that table (the kept reader rows had no BLEU); the 16-candidate Chinese headline (2.9%, interval 2.5 to 3.3) and the no-tone setting mention; the full-tone comparison (1.51 against 3.77, 1.44 against 2.38; 16 candidates, one seed); the 16/32/64 candidate-coverage paragraph (73.6 / 77.1 / 80.2%); the 4.4 to 2.9 numbers in the prior paragraph (now "by a third"); the tokenizer-variant sentence in the token appendix. Chinese method text now says 64 candidates. All numbers remain in RESULTS.md and docs/reports/chinese_lora.md.
