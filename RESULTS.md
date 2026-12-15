@@ -764,3 +764,15 @@ Each system's text compared with the written question, 1,319 GSM8K questions, do
 - Writing and OCR profiles at 2%: same pattern (reader 98.6 to 99.4% of words; exact 54.8 to 75.4%). The 5% and 10% writing and OCR rows were not computed because the matching back-translation answer files are in other directories.
 - Chinese, seed 0, 1.7B, 2,000 test sentences: reader and LoRA both exactly right on 838, reader only 407, LoRA only 101, neither 654.
 - Qualitative examples used in the paper: GSM8K Grade 2, 10% flips, items 84, 134 (reader exact, back-translation wrong) and 1117 (reader misreads 459 as 450).
+
+## Any prior, any answerer (2026-12-15)
+
+CommonsenseQA / GSM8K accuracy at 10% damage, Grade 2, mean of flips / writing / OCR, computed from existing answer files (`exp/nc/g2/qa_qwen_8k`, `qa_llama_8k`, `qa_llamadec_qwen_8k`, `qa_qwendec_llama_8k`; Qwen3-235B rows from `docs/reports/frontier.md`). No new runs.
+
+| Answering LLM | Back-translation | Reader, Qwen3-1.7B prior | Reader, Llama 3.1 8B prior |
+|---|---|---|---|
+| Qwen3-1.7B | 38.8 / 25.1 | 60.9 / 55.1 | 60.6 / 57.0 |
+| Llama 3.1 8B | 41.1 / 28.5 | 64.7 / 58.0 | 64.3 / 60.2 |
+| Qwen3-235B | 61.1 / 46.3 | 81.9 / 68.6 | 81.9 / 69.7 |
+
+Changing the prior moves the mean by at most 2.2 points; every pairing is 20.8 to 31.9 points above back-translation. Grade 1 means: Qwen answering 60.7 / 55.1 (own prior) and 62.2 / 57.1 (Llama prior); Llama answering 65.8 / 58.8 (Qwen prior) and 66.4 / 61.0 (own prior); 235B answering 82.1 / 69.3 and 83.1 / 70.9.
