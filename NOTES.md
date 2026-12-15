@@ -1125,3 +1125,7 @@ Stella noted the paper was 6.5 pages and asked what useful content belonged in i
 ## 2026-12-15 01:40 PST: ablation table audited, channel-alone condition added
 
 Recomputed the ablation from `exp/nc/g{1,2}/qa_abl_8k`: every + braille and + LLM cell in the paper table matches. The same directory holds the channel-alone runs (ncb), which the paper cited in text only. They are now a bar in the ablation figure and a column in the appendix table: GSM8K 44.5 / 42.1 / 33.4 (Grade 1 flips / writing / OCR) and 40.9 / 36.5 / 34.0 (Grade 2); CommonsenseQA 44.6 / 44.3 / 42.4 and 45.0 / 43.9 / 42.8; means 38.6 and 43.8. Text corrected: the channel alone is 0 to 3.3 points below the proposer on GSM8K and 0 to 4.9 on CommonsenseQA (the paper had attributed 4.9 to GSM8K). Table 2 reader cells were also confirmed against `qa_qwen_8k` and `qa_llama_8k` when the pairing table was built.
+
+## 2026-12-15 02:30 PST: Chinese table audited
+
+Every row of the paper Chinese table matches the stored results: liblouis 227.77 (`exp/zh/baselines/liblouis_test.json`), Vision-Braille mT5 25.58 and Qwen3-8B 33.58, LoRA 4.35 (1.7B, runs 4.36 / 4.39 / 4.31) and 2.90 (8B, 2.93 / 2.88 / 2.90), reader 2.57 (2.50 / 2.69 / 2.53) and 2.52 (2.38 / 2.70 / 2.49), difference 1.78 [1.40, 2.09], exact sentences 66.8 against 57.8 at 8B, full-tone liblouis 68.27 (`exp/zh/seeds/ci_k64_{1.7b,8b}.json`). With this, every table in main.tex has been checked against stored results after the rewrite.
