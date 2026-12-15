@@ -1117,3 +1117,7 @@ At Stella s direction Limitations is two sentences (languages covered; no braill
 ## 2026-12-15: content added to fill the main text to about 7.6 pages
 
 Stella noted the paper was 6.5 pages and asked what useful content belonged in it. Added, all from existing results with no new runs: (1) a table of every pairing of print-prior LLM and answering LLM (RESULTS.md, "Any prior, any answerer"); (2) method detail from `docs/design_noisy_channel.md`: proposer, translation model, error channel (pair HMM over cells with dot-level substitutions, one mixed profile), braille prior, joint decoding; (3) a table of human-transcribed braille and photographs (`docs/reports/realbraille.md`; photographs Grade 1 21.2 to 37.1, Grade 2 22.7 to 35.0); (4) a Chinese ablation table from `docs/reports/chinese.md` (proposer 4.4, + tone channel 4.3, + print prior 4.5, both 2.9; 16 candidates, first run). The Chinese row "+ braille prior" alone (5.9) is not in the paper table.
+
+## 2026-12-15 00:30 PST: method paragraph checked against the decode config
+
+`exp/nc/g2/inputs_qwen/decode_meta_p10.json` (config chain-mix0.2+reader0.25|both) shows every word is rescored (rescored equals words) and four joint rounds, with one mixed channel. The paper said only uncertain words are re-picked and that weights are tuned on 200 dev sentences, both taken from the design document; it now says every word is re-picked and that weights are tuned on dev sentences. The ablation table and figure now say back-translation, not Rules.
