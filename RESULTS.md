@@ -744,3 +744,23 @@ Supersedes the interim entry above. Full tables: `docs/reports/decoder_ablation.
 - Reader then stock against LoRA reading braille (ahead / level / behind): 2% 0 / 5 / 7 (LoRA ahead by 3.6 to 7.4); 5% 2 / 6 / 4; 10% 6 / 5 / 1.
 - Standard deviation over reader seeds: at most 1.65 points (Grade 1 GSM8K, 2% writing).
 - Not run on seeds 1 and 2: the component ablation and the gate. Those numbers remain reader seed 0.
+
+## What the reader fixes: reading quality on GSM8K questions (2026-12-14)
+
+Each system's text compared with the written question, 1,319 GSM8K questions, dot flips, reader seed 0, Qwen3-1.7B answers at 8,192 tokens. Command: `/usr/bin/python3 scripts/nc_read_analysis.py` (CPU only); output `exp/nc/ablation/read_analysis.json`. Words are aligned with difflib; a number is any word containing a digit.
+
+| Grade | Rate | Words right, BT / reader | All numbers right, BT / reader | Question exact, BT / reader | Reader: accuracy if exact | Reader: accuracy if a number is wrong |
+|---|---|---|---|---|---|---|
+| 1 | 2% | 91.6 / 99.4 | 80.0 / 92.4 | 3.1 / 80.1 | 81.7 | 7.0 |
+| 1 | 5% | 80.5 / 99.0 | 60.1 / 84.5 | 0.1 / 63.5 | 82.3 | 5.9 |
+| 1 | 10% | 64.2 / 97.8 | 36.5 / 74.1 | 0.1 / 39.3 | 83.8 | 6.2 |
+| 2 | 2% | 93.4 / 99.4 | 81.5 / 92.3 | 7.4 / 78.5 | 82.9 | 6.9 |
+| 2 | 5% | 84.4 / 98.7 | 56.6 / 83.7 | 0.5 / 58.8 | 83.9 | 7.9 |
+| 2 | 10% | 71.2 / 97.3 | 35.3 / 74.2 | 0.0 / 33.9 | 85.7 | 5.9 |
+
+- A question the reader reads exactly is answered as well as print (81.7 to 85.7 against 83.0), so the reader's remaining gap to print is reading error.
+- When any number is read wrong, accuracy is 6 to 8% for the reader and 7 to 23% for back-translation.
+- The reader's remaining errors are concentrated in numbers: at 10% it reads 97 to 98% of words and 91% of numbers.
+- Writing and OCR profiles at 2%: same pattern (reader 98.6 to 99.4% of words; exact 54.8 to 75.4%). The 5% and 10% writing and OCR rows were not computed because the matching back-translation answer files are in other directories.
+- Chinese, seed 0, 1.7B, 2,000 test sentences: reader and LoRA both exactly right on 838, reader only 407, LoRA only 101, neither 654.
+- Qualitative examples used in the paper: GSM8K Grade 2, 10% flips, items 84, 134 (reader exact, back-translation wrong) and 1117 (reader misreads 459 as 450).
