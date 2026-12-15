@@ -1105,3 +1105,7 @@ Stella: anything in the appendix that is not strictly necessary and could invite
 ## 2026-12-14 23:20 PST: one run for back-translation numbers
 
 The paper quoted clean back-translation as 81.8 / 81.4 (Phase A run, print 82.8) in one place and 81.5 / 80.7 (curve run, print 83.0) in another, and the back-translation figure ended at 22.6 where the tables say 22.9. Figure and text now use the curve run throughout; the introduction says within 3 points of print (83.0 against 80.7), not 2. The direct-reading lines in the figure are still from the Phase A run, the only one that has them.
+
+## 2026-12-15 00:25 PST: final audit of the three-seed tables and text ranges
+
+Checked `main.tex` against `exp/nc/ablation/seeds3.json` by script: all 40 rows of the fixed-answerer table (three accuracy columns) and all 24 rows of the light-damage table match to 0.1. Text ranges recomputed and matching: reading gain 1.8 to 10.5 at 5%, 3.6 to 16.2 at 10%, up to 8.4 at 2% (significant in 7 of 12); reader then LoRA minus reader then stock 2.7 to 11.6; reader minus back-translation 4.5 to 12.7 at 2% and 8.9 to 28.8 at 5%; back-translation loss at 2% on GSM8K 17.0 to 20.1; whole-system lead at 10% on GSM8K flips and writing 5.0 to 12.7; LoRA ahead at 2% by 3.6 to 7.4. One correction: Limitations said the reader and the fine-tuned LLM are level on clean braille; one of four clean conditions is 1.2 points behind, and the sentence now says so. Bibliography: full author lists for BrailleBench, BrailleLLM and Vision-Braille (Overleaf 0047bea).
