@@ -776,3 +776,7 @@ CommonsenseQA / GSM8K accuracy at 10% damage, Grade 2, mean of flips / writing /
 | Qwen3-235B | 61.1 / 46.3 | 81.9 / 68.6 | 81.9 / 69.7 |
 
 Changing the prior moves the mean by at most 2.2 points; every pairing is 20.8 to 31.9 points above back-translation. Grade 1 means: Qwen answering 60.7 / 55.1 (own prior) and 62.2 / 57.1 (Llama prior); Llama answering 65.8 / 58.8 (Qwen prior) and 66.4 / 61.0 (own prior); 235B answering 82.1 / 69.3 and 83.1 / 70.9.
+
+## Chinese ablation at 64 candidates, three reader runs (2026-12-15)
+
+Test CER with 10% of tones kept, Qwen3-1.7B prior, from `exp/zh/beam/k64/eval_Qwen3-1.7B.json` and `exp/zh/seeds/s{1,2}/k64/eval_Qwen3-1.7B.json` (runs 0 / 1 / 2, mean): proposer alone 4.64 / 5.18 / 4.68, 4.83; + tone channel 4.29 / 4.43 / 4.33, 4.35; + print prior 8.89 / 9.79 / 9.75, 9.48; + tone channel + print prior 2.51 / 2.69 / 2.54, 2.58; full reader 2.50 / 2.69 / 2.53, 2.57; + braille prior alone 9.15 / 10.03 / 10.13. The paper table now uses these means; it previously showed the 16-candidate single run (4.4, 4.3, 4.5, 2.9).
