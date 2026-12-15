@@ -1121,3 +1121,7 @@ Stella noted the paper was 6.5 pages and asked what useful content belonged in i
 ## 2026-12-15 00:30 PST: method paragraph checked against the decode config
 
 `exp/nc/g2/inputs_qwen/decode_meta_p10.json` (config chain-mix0.2+reader0.25|both) shows every word is rescored (rescored equals words) and four joint rounds, with one mixed channel. The paper said only uncertain words are re-picked and that weights are tuned on 200 dev sentences, both taken from the design document; it now says every word is re-picked and that weights are tuned on dev sentences. The ablation table and figure now say back-translation, not Rules.
+
+## 2026-12-15 01:40 PST: ablation table audited, channel-alone condition added
+
+Recomputed the ablation from `exp/nc/g{1,2}/qa_abl_8k`: every + braille and + LLM cell in the paper table matches. The same directory holds the channel-alone runs (ncb), which the paper cited in text only. They are now a bar in the ablation figure and a column in the appendix table: GSM8K 44.5 / 42.1 / 33.4 (Grade 1 flips / writing / OCR) and 40.9 / 36.5 / 34.0 (Grade 2); CommonsenseQA 44.6 / 44.3 / 42.4 and 45.0 / 43.9 / 42.8; means 38.6 and 43.8. Text corrected: the channel alone is 0 to 3.3 points below the proposer on GSM8K and 0 to 4.9 on CommonsenseQA (the paper had attributed 4.9 to GSM8K). Table 2 reader cells were also confirmed against `qa_qwen_8k` and `qa_llama_8k` when the pairing table was built.
