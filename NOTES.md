@@ -1163,3 +1163,13 @@ Stella: 36 sentences will not fill an hour; filter the data for usable sentences
 - 200 sampled at random (seed 0), cut into 10 groups of 20 (reader exact 94, LoRA 8). All annotators get the same groups and work in order from group 1; item order within a group is shuffled per annotator; candidate positions balanced (each system 65-67 times in each position per set).
 - Per group and set: print booklet (7 pages, 3 items per page), embosser file (7 pages, 30 x 25), ink-dot copy, Unicode braille. Page label is set-group-page in braille digits. Each group's first page asks for start and end time.
 - Suggested to the coordinator: prepare groups 1-4 per annotator first.
+
+## 2026-12-23: Chinese braille with cell damage (docs/reports/chinese_damage.md)
+
+- **Scope grew during the run to a 2 x damage grid:** tone base (10per, fulltone) x (clean, writing 5/10%, OCR 5/10%), ten test conditions. Fulltone base = the corpus's own Full-Tone braille with the 10per word spaces restored (`exp/zh/lora/fulltone/data`, 1,832 of 2,000 test sentences align), not the liblouis `full` field: liblouis spacing and polyphones differ from the corpus, and the reader's candidates are scored against liblouis forward, so using it as input would have made the channel exact by construction.
+- **One damage-trained reader and one damage-trained LoRA serve both bases.** `--train-noise 0.15` (default off) in `scripts/zh_train.py` and `scripts/zh_lora.py`: per sentence fulltone or 10per (1/2 each; 10per when no aligned fulltone version exists, 26% of training sentences), then `mixed_noiser` at a rate from U[0, 0.15]. Same steps and seed as the clean recipes. The reader keeps its final checkpoint (no selection on damaged dev).
+- **Channel:** `brltok.zh.damage_tone_logp`, best alignment (as `tone_logp`), tone dropping then the `Channel("mix", eps)` tables, optional floor. The system knows the tone convention of its input (keep 0.1 or a tuned fulltone keep), never the damage profile or rate. Dev picked eps 0.02, floor -6, fulltone keep 0.9; the grid spans 5.81 to 5.93, so this is noise. On test the damage channel and the old tone channel differ by at most 0.04 CER points.
+- **64 candidates for the main rows** (beam is 97% of candidate time; it fit the budget). Clean-trained reader reference at 16 candidates with its own tuned weights.
+- **Weights:** one set for all conditions, tuned on `data/zh/damage/dev_mixed.jsonl`: s 0.5, ch 0.25, br 0, llm 0.25. Grid widened to include br 0 and ch 0.05 and 2.
+- Inputs and the clean-LoRA and mT5 reference rows were built by the main session (`scripts/zh_damage_inputs.py`, `scripts/zh_damage_ref.py`); the chain is `scripts/zh_damage_submit.sh`, job ids in `exp/zh/damage/STATE.md`.
+- 13.0 GPU-hours. No follow-up started.
