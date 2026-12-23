@@ -90,6 +90,11 @@ def train(a):
     tok, model = load_model(a.model, a.revision, lora={"r": a.lora_r, "alpha": a.lora_alpha})
     tr = [json.loads(l) for l in open(f"{a.data}/train.jsonl", encoding="utf8")]
     dv = [json.loads(l) for l in open(f"{a.data}/dev.jsonl", encoding="utf8")][: a.n_dev]
+    if a.train_noise > 0:
+        import random
+        from brltok.zh_lora import add_fulltone, damaged_train_braille
+        n_full = add_fulltone(tr, a.data)
+        print(f"damage augmentation: {n_full} of {len(tr)} training sentences have full-tone braille", flush=True)
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.0)
 
@@ -112,8 +117,9 @@ def train(a):
     end = tok.convert_tokens_to_ids("<|im_end|>")
     pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
 
-    def encode(r):
-        p = tok(prompt_of(tok, r["braille"], a.format), add_special_tokens=False)["input_ids"]
+    def encode(r, nz=None):
+        b = r["braille"] if nz is None else damaged_train_braille(r, a.train_noise, nz)
+        p = tok(prompt_of(tok, b, a.format), add_special_tokens=False)["input_ids"]
         return p, tok(r["zh"], add_special_tokens=False)["input_ids"] + [end]
 
     def tensors(seqs):
@@ -142,7 +148,8 @@ def train(a):
     t0 = time.time()
     while step < a.steps:
         model.train()
-        seqs = [encode(tr[i]) for i in step_indices(len(tr), a.batch, a.seed, step)]
+        nz = random.Random(f"zh-lora-noise|{a.seed}|{step}") if a.train_noise > 0 else None
+        seqs = [encode(tr[i], nz) for i in step_indices(len(tr), a.batch, a.seed, step)]
         n_tgt = sum(len(t) for _, t in seqs)
         opt.zero_grad(set_to_none=True)
         loss_v = 0.0
@@ -301,6 +308,10 @@ def main():
     t.add_argument("--n-dev", type=int, default=200)
     t.add_argument("--seed", type=int, default=0)
     t.add_argument("--max-tokens", type=int, default=16000, help="padded tokens per forward/backward chunk")
+    t.add_argument("--train-noise", type=float, default=0.0,
+                   help="damage augmentation: each training sentence is its full-tone or its 10%%-tone braille (1/2 "
+                        "each), damaged with a mixed profile at a rate from U[0, this] "
+                        "(brltok.zh_lora.damaged_train_braille), seeded per (seed, step). Dev stays clean.")
     e = sub.add_parser("eval")
     e.add_argument("--run", required=True)
     e.add_argument("--split", default="test")

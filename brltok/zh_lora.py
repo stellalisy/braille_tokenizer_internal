@@ -83,3 +83,37 @@ def token_chunks(lengths: list[int], max_tokens: int) -> list[list[int]]:
     if cur:
         chunks.append(cur)
     return chunks
+
+
+def add_fulltone(recs: list[dict], data: str, split: str = "train") -> int:
+    """Add `braille_fulltone` to each record: the corpus's Full-Tone braille of the same Chinese
+    sentence (data/zh/Chinese-Braille-Dataset-Full-Tone, no word spaces) with the word spaces of the
+    record's 10%-tone braille put back (restore_spaces), as scripts/zh_lora.py fulltone does for dev
+    and test. Records that are not in the Full-Tone corpus or do not align get no field. Returns the
+    number of records with the field."""
+    import glob
+
+    import pandas as pd
+    full = {}
+    for p in sorted(glob.glob(f"{data}/Chinese-Braille-Dataset-Full-Tone/data/{split}-*.parquet")):
+        t = pd.read_parquet(p)
+        full.update({"".join(z.split()): b.strip() for b, z in zip(t.braille_text, t.chinese_text)})
+    n = 0
+    for r in recs:
+        fb = full.get(r["zh"])
+        sp = restore_spaces("".join(fb.split()), r["braille"]) if fb is not None else None
+        if sp is not None:
+            r["braille_fulltone"] = sp
+            n += 1
+    return n
+
+
+def damaged_train_braille(r: dict, p_max: float, rng) -> str:
+    """Training input with damage augmentation: the sentence's full-tone braille (if it has one) or its
+    10%-tone braille, each with probability 1/2, then one mixed damage draw (brltok.noise.mixed_noiser:
+    a profile from flip / writing / ocr and a rate from U[0, p_max])."""
+    from .noise import mixed_noiser
+    base = r["braille"]
+    if rng.random() < 0.5 and "braille_fulltone" in r:
+        base = r["braille_fulltone"]
+    return mixed_noiser(p_max, rng)(base)

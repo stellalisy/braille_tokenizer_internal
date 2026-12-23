@@ -39,6 +39,11 @@ def main():
     ap.add_argument("--layers", type=int, default=6)
     ap.add_argument("--eval-every", type=int, default=2500)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--train-noise", type=float, default=0.0,
+                    help="reader: damage augmentation. Each training sentence is its full-tone or its 10%%-tone "
+                         "braille (1/2 each), damaged with a mixed profile at a rate from U[0, this] "
+                         "(brltok.zh_lora.damaged_train_braille), seeded per (seed, step). The final checkpoint "
+                         "is kept (the dev sentences scored during training are clean).")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     random.seed(a.seed)
@@ -56,9 +61,18 @@ def main():
         model = WordSeq2Seq(**config).cuda()
         meta = {"chars": vocab.chars, "task": "zh_reader"}
         data = [(cell_input(r["braille"]), vocab.encode(r["zh"])) for r in tr]
+        if a.train_noise > 0:
+            from brltok.zh_lora import add_fulltone, damaged_train_braille
+            n_full = add_fulltone(tr, a.data)
+            print(f"damage augmentation: {n_full} of {len(tr)} training sentences have full-tone braille", flush=True)
+            data = [(r, y) for r, (_, y) in zip(tr, data)]
 
         def batch_loss(batch):
-            ce, acc = model.loss([x for x, _ in batch], [y for _, y in batch])
+            xs = [x for x, _ in batch]
+            if a.train_noise > 0:
+                nz = random.Random(f"zh-train-noise|{a.seed}|{step}")
+                xs = [cell_input(damaged_train_braille(r, a.train_noise, nz)) for r in xs]
+            ce, acc = model.loss(xs, [y for _, y in batch])
             return ce
 
         @torch.no_grad()
@@ -68,7 +82,7 @@ def main():
             hyp = [vocab.decode(n[0][0]) if n else "" for n in nb]
             model.train()
             return {"dev_cer_greedy": round(cer(hyp, [r["zh"] for r in dv]), 3)}
-        better = lambda m, b: m["dev_cer_greedy"] < b
+        better = lambda m, b: a.train_noise > 0 or m["dev_cer_greedy"] < b
         key = "dev_cer_greedy"
     else:
         from brltok.cell_lm import CellLM
