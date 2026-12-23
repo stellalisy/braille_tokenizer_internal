@@ -13,7 +13,7 @@ Print page p and embossed page p of a set hold the same items; every embossed pa
 Usage (repo root, CPU only):
   /usr/bin/python3 scripts/zh_human_eval_rank_build.py --out exp/human_eval/zh_rank
 Writes set_{1,2,3}.html (print sheets, one .page div per A4 page), set_{1,2,3}.brf (Braille ASCII,
-CRLF, form feed between pages), set_{1,2,3}_braille.txt (the same pages in Unicode braille),
+CRLF, form feed between pages), set_{1,2,3}_braille.txt (the same pages in Unicode braille), set_{1,2,3}_braille_print.html (the same pages as ink dots),
 instructions.html, coordinator.html, answers_entry.csv and key.json (system identities; keep away
 from annotators)."""
 import argparse, json, os, random, html, csv, itertools
@@ -134,6 +134,9 @@ for k in range(1, 4):
             it += f"<div class=item><div class=n>{r['n']}</div><div class=body><div class=br>{dots(r['braille_lines'])}</div>{cs}</div></div>"
         idline = "<div class=id>编号 / ID：______________　　日期 / Date：______________</div>" if p == 1 else ""
         htm.append(f"<div class=page><div class=hd><span>第 {k} 套 · 第 {p} 页（共 {len(pages)} 页）　Set {k} · Page {p} of {len(pages)}</span>{dots([head])}</div>{idline}{it}</div>")
+    # ink copy of the embossed pages at standard braille size (6 mm cells, 10 mm lines), as a fallback
+    ink = "".join(f"<div class=pg><div class=ft>第 {k} 套 · 第 {p} 页　Set {k} · Page {p} of {len(pages)}（盲文点字打印版 / braille printed as dots）</div>{dots(u.split(chr(10)), cell=6.0, dot=2.5, line=10.0, r=0.75)}</div>" for p, u in enumerate(uni, 1))
+    open(f"{a.out}/set_{k}_braille_print.html", "w").write("<!doctype html><meta charset=utf-8><title>Set %d braille</title><style>@page{size:A4;margin:14mm 15mm}body{margin:0;font-family:'PingFang SC',sans-serif}.pg{page-break-after:always}.ft{font-size:9pt;color:#444;margin-bottom:5mm}</style>%s" % (k, ink))
     open(f"{a.out}/set_{k}.brf", "w", newline="").write("\r\n\f".join(brf) + "\r\n")
     open(f"{a.out}/set_{k}_braille.txt", "w").write("\n\f\n".join(uni) + "\n")
     open(f"{a.out}/set_{k}.html", "w").write(f"<!doctype html><meta charset=utf-8><title>Set {k}</title><style>{CSS}</style>{''.join(htm)}")
@@ -166,6 +169,7 @@ INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style
 <h2>判断标准</h2>
 <ul><li>以盲文为准：看汉字是否忠实于盲文所写的字词，而不是哪一段读起来更通顺。</li>
 <li>错字越少越好。改变意思的错误（人名、地名、数字、词语写错）比标点或格式上的差别更严重。</li>
+<li>个别题目只有两段汉字，只需填两个方框。</li>
 <li>每个方框都要填。如果某一题盲文读不清楚，请尽力判断，并在题号旁边写一个“?”。</li></ul>
 <div class=en><h1>Braille reading evaluation: instructions</h1>
 <p>Thank you for taking part. There are {N} items and the task takes about one hour; you may take breaks. Please work on your own, without discussing the items with others or looking anything up.</p>
@@ -183,6 +187,7 @@ INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style
 <h2>How to judge</h2>
 <ul><li>Judge against the braille: is the text faithful to the words written in braille? Do not judge which text simply reads more smoothly.</li>
 <li>Fewer wrong characters is better. Errors that change the meaning (a wrong name, place, number or word) are more serious than differences in punctuation or formatting.</li>
+<li>A few items have only two texts; fill in two boxes.</li>
 <li>Fill in every box. If the braille of an item is hard to read, do your best and write a "?" next to the item number.</li></ul></div>"""
 open(f"{a.out}/instructions.html", "w").write(INSTR)
 COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><style>{DOC_CSS}</style>
@@ -191,6 +196,7 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <table><tr><th>文件</th><th>用途</th><th>份数</th></tr>
 <tr><td class=t><code>set_1.brf</code>、<code>set_2.brf</code>、<code>set_3.brf</code></td><td class=t>盲文刻印文件，每套 {NP} 页</td><td>各 1 份</td></tr>
 <tr><td class=t><code>set_1.pdf</code>、<code>set_2.pdf</code>、<code>set_3.pdf</code></td><td class=t>文字册，A4 单面打印，每套 {NP} 页</td><td>各 1 份</td></tr>
+<tr><td class=t><code>set_N_braille_print.pdf</code></td><td class=t>备用：盲文册的普通纸点字打印版（无法刻印时使用），每套 {NP} 页</td><td>需要时各 1 份</td></tr>
 <tr><td class=t><code>instructions.pdf</code></td><td class=t>给标注者的说明（中文、英文各一页）</td><td>3 份</td></tr></table>
 <p>三套题目相同，但题目顺序和 A/B/C 的顺序不同，因此每位标注者使用<b>同一套号</b>的盲文册和文字册，不能混用。</p>
 <h2>刻印盲文</h2>
@@ -212,6 +218,7 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <table><tr><th>File</th><th>What it is</th><th>Copies</th></tr>
 <tr><td class=t><code>set_1.brf</code>, <code>set_2.brf</code>, <code>set_3.brf</code></td><td class=t>Embosser files, {NP} pages per set</td><td>1 each</td></tr>
 <tr><td class=t><code>set_1.pdf</code>, <code>set_2.pdf</code>, <code>set_3.pdf</code></td><td class=t>Print booklets, A4 single-sided, {NP} pages per set</td><td>1 each</td></tr>
+<tr><td class=t><code>set_N_braille_print.pdf</code></td><td class=t>Fallback: the braille booklet printed as dots on plain paper, {NP} pages per set, for use if embossing is not possible</td><td>1 each if needed</td></tr>
 <tr><td class=t><code>instructions.pdf</code></td><td class=t>Instructions for annotators (one page Chinese, one page English)</td><td>3</td></tr></table>
 <p>The three sets contain the same sentences, but the item order and the A/B/C order differ. Each annotator must use the braille booklet and the print booklet with the <b>same set number</b>.</p>
 <h2>Embossing</h2>
