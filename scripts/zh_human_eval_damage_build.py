@@ -304,7 +304,7 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <table><tr><th>文件</th><th>用途</th></tr>
 <tr><td class=t><code>all_groups.brf</code></td><td class=t>盲文刻印文件（整套）</td></tr>
 <tr><td class=t><code>all_groups.pdf</code></td><td class=t>文字册（整套），A4 单面打印</td></tr></table>
-<p>每个文件包含该套的全部 {NG} 组，<b>每组从新的一页开始</b>，页眉（盲文为每页第一行）标明组号，印出后请按组分开。文字册每题都印有点字图，无法刻印时可以直接用文字册代替盲文册。另有 <code>instructions.pdf</code>（给标注者的说明，中文、英文各一页，每人一份），以及问卷 <code>survey.pdf</code>（一页）和它的盲文版 <code>survey.brf</code>：每人一份，<b>在全部标注结束后</b>填写，答案写在 <code>survey.pdf</code> 上（可由协调人代笔）。</p>
+<p>每个文件包含该套的全部 {NG} 组，<b>每组从新的一页开始</b>，页眉（盲文为每页第一行）标明组号，印出后请按组分开。文字册每题都印有点字图，无法刻印时可以直接用文字册代替盲文册。另有 <code>instructions.pdf</code>（给标注者的说明，中文、英文各一页，每人一份），以及问卷 <code>survey.pdf</code>（一页，每人一份），<b>在全部标注结束后</b>填写。</p>
 <p><b>三套的题目相同</b>，同一组号在三套里是同样的 {GS} 道题，只是题目顺序和 A/B/C 的顺序不同。每位标注者只使用自己那一套，盲文册和文字册必须是<b>同一套、同一组</b>。</p>
 <h2>印多少</h2>
 <ul><li>三位标注者都<b>从第 1 组开始、按组号顺序</b>做，这样每一道做过的题都有三个人的判断。</li>
@@ -328,7 +328,7 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <table><tr><th>File</th><th>What it is</th></tr>
 <tr><td class=t><code>all_groups.brf</code></td><td class=t>Embosser file (whole set)</td></tr>
 <tr><td class=t><code>all_groups.pdf</code></td><td class=t>Print booklets (whole set), A4 single-sided</td></tr></table>
-<p>Each file holds all {NG} groups of the set. <b>Every group starts on a new page</b> and the page header (the first line of a braille page) gives the group number; separate the output by group. Every item in the print booklets also shows its braille as dots, so the print booklets can stand in for the embossed ones if embossing is not possible. There is also <code>instructions.pdf</code> (for annotators, one page Chinese and one page English; one copy each), and a survey, <code>survey.pdf</code> (one page) with its braille version <code>survey.brf</code>: one copy each, filled in <b>after all the annotation is finished</b>, with the answers written on <code>survey.pdf</code> (the coordinator may write them down).</p>
+<p>Each file holds all {NG} groups of the set. <b>Every group starts on a new page</b> and the page header (the first line of a braille page) gives the group number; separate the output by group. Every item in the print booklets also shows its braille as dots, so the print booklets can stand in for the embossed ones if embossing is not possible. There is also <code>instructions.pdf</code> (for annotators, one page Chinese and one page English; one copy each), and a survey, <code>survey.pdf</code> (one page; one copy each), filled in <b>after all the annotation is finished</b>.</p>
 <p><b>The three sets contain the same items</b>: a group number holds the same {GS} sentences in every set, with a different item order and A/B/C order. Each annotator uses only their own set, and a braille booklet and print booklet must come from the <b>same set and the same group</b>.</p>
 <h2>How much to produce</h2>
 <ul><li>All three annotators <b>start with group 1 and work in number order</b>, so that every item that gets judged is judged by all three.</li>
