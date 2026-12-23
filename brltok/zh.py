@@ -109,3 +109,59 @@ def tone_logp(obs: str, full: str, keep: float = 0.1, miss: float = -6.0) -> flo
         # dropping cells of c after the last match: dp[j] = max_k base[k] + (cum[j] - cum[k])
         row = cum + np.maximum.accumulate(base - cum)
     return float(row[m])
+
+
+def _channel(profile: str, eps: float):
+    """Cached brltok.channel.Channel tables (one per profile and error rate)."""
+    key = (profile, eps)
+    if key not in _CHANNELS:
+        from .channel import Channel
+        _CHANNELS[key] = Channel(profile, eps)
+    return _CHANNELS[key]
+
+
+_CHANNELS: dict = {}
+
+
+def damage_tone_logp(obs: str, full: str, keep: float = 0.1, eps: float = 0.05, profile: str = "mix",
+                     miss: float | None = None) -> float:
+    """Best-alignment log probability of damaged, tone-dropped braille `obs` given a candidate's
+    full-tone braille `full` (spaces and blank cells ignored, as in tone_logp).
+
+    Two processes in sequence. Tone dropping: each tone cell of `full` is kept (log keep) or dropped
+    (log(1 - keep)). Cell damage on what is left, with the tables of brltok.channel.Channel(profile,
+    eps): a cell m is deleted (lD[m]), read as one observed cell x (lS[m, x]; x == m is the undamaged
+    case), or followed by an extra observed cell x (lI[m, x]). Differences from Channel.logp: the best
+    alignment instead of the sum (as tone_logp), the whole sentence instead of one word (liblouis does
+    not reproduce the corpus's word spaces), and an extra cell may follow any emitted cell, not only an
+    unchanged one. An extra cell before the first cell costs a random insertion. `miss`, if given, is a
+    floor on every damage event (tone_logp's fixed penalty); None uses the tables alone.
+    """
+    ch = _channel(profile, eps)
+    b = np.array([ord(x) - 0x2800 & 63 if 0x2800 <= ord(x) <= 0x28FF else 0 for x in obs if x not in " ⠀"], dtype=np.int64)
+    cs = [x for x in full if x not in " ⠀"]
+    c = np.array([ord(x) - 0x2800 & 63 if 0x2800 <= ord(x) <= 0x28FF else 0 for x in cs], dtype=np.int64)
+    m, n = len(c), len(b)
+    lk, ld = math.log(keep), math.log(1 - keep)
+    istone = np.array([x in TONES for x in cs], dtype=bool)
+    kept = np.where(istone, lk, 0.0)
+    lD, lS, lI = ch.lD, ch.lS, ch.lI
+    ins0 = float(lI[1:, 1:].min())                    # a random inserted cell
+    if miss is not None:
+        lD, lS, lI, ins0 = np.maximum(lD, miss), np.maximum(lS, miss), np.maximum(lI, miss), max(ins0, miss)
+    delc = np.where(istone, np.maximum(ld, lk + lD[c]), lD[c]) if m else np.zeros(0)
+    cum = np.concatenate([[0.0], np.cumsum(delc)])    # cum[j] = cost of losing c[0:j]
+    if n == 0:
+        return float(cum[m])
+    sub = (lS[c[:, None], b[None, :]] + kept[:, None]).T    # [n, m]: c[j] read as b[i]
+    ins = lI[c[:, None], b[None, :]].T                      # [n, m]: b[i] is an extra cell after c[j]
+    row = cum.copy()                                  # dp[0][j]: nothing observed, c[0:j] lost
+    emit = np.full(m + 1, -np.inf)                    # emit[j]: last observed cell came from c[j-1]
+    for i in range(n):
+        new = np.full(m + 1, -np.inf)
+        new[1:] = np.maximum(row[:-1] + sub[i], emit[1:] + ins[i])
+        new[0] = (i + 1) * ins0
+        emit = new
+        row = cum + np.maximum.accumulate(new - cum)  # then lose any run of following cells of c
+    return float(row[m])
+

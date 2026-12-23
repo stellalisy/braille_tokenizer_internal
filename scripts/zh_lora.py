@@ -184,16 +184,20 @@ def evaluate(a):
     recs = [json.loads(l) for l in open(f"{a.data}/{a.split}.jsonl", encoding="utf8")]
     recs = recs[: a.limit or None]
     res = {}
+    out = a.out or a.run
+    os.makedirs(out, exist_ok=True)
     for cond in a.conds.split(","):
         rs = recs
+        if cond not in ("10per", "notone", "fulltone"):      # damaged inputs (scripts/zh_damage_inputs.py)
+            rs = [json.loads(l) for l in open(f"{a.damage_dir}/{a.split}_{cond}.jsonl", encoding="utf8")][: a.limit or None]
         if cond == "fulltone":
             rs = [json.loads(l) for l in open(f"{a.fulltone}/{a.split}.jsonl", encoding="utf8")]
             rs = [dict(r, braille_fulltone=r["braille"]) for r in rs][: a.limit or None]
-        key = {"10per": "braille", "notone": "braille_notone", "fulltone": "braille_fulltone"}[cond]
+        key = {"10per": "braille", "notone": "braille_notone", "fulltone": "braille_fulltone"}.get(cond, "braille")
         t0 = time.time()
         hyp = generate(tok, model, [r[key] for r in rs], args["format"])
         dt = time.time() - t0
-        with open(f"{a.run}/{a.split}_{cond}.jsonl", "w", encoding="utf8") as f:
+        with open(f"{out}/{a.split}_{cond}.jsonl", "w", encoding="utf8") as f:
             for r, h in zip(rs, hyp):
                 f.write(json.dumps({"id": r["id"], "gold": r["zh"], "hyp": h}, ensure_ascii=False) + "\n")
         gold = [r["zh"] for r in rs]
@@ -204,7 +208,7 @@ def evaluate(a):
                "format": args["format"], "steps": log["steps_done"], "decoding": "greedy, batch 48, one H200",
                "command": "python " + " ".join(sys.argv),
                "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-               "slurm_job": os.environ.get("SLURM_JOB_ID")}, open(f"{a.run}/{a.split}.json", "w"), indent=1)
+               "slurm_job": os.environ.get("SLURM_JOB_ID")}, open(f"{out}/{a.split}{a.tag}.json", "w"), indent=1)
 
 
 def fulltone(a):
@@ -319,6 +323,9 @@ def main():
     e.add_argument("--data", default="data/zh")
     e.add_argument("--limit", type=int, default=0)
     e.add_argument("--fulltone", default="exp/zh/lora/fulltone/data")
+    e.add_argument("--damage-dir", default="data/zh/damage", help="other conditions: <damage-dir>/<split>_<cond>.jsonl")
+    e.add_argument("--out", default="", help="output directory (default: the run directory)")
+    e.add_argument("--tag", default="", help="suffix of the summary file <out>/<split><tag>.json")
     f = sub.add_parser("fulltone")
     f.add_argument("--data", default="data/zh")
     f.add_argument("--out", default="exp/zh/lora/fulltone/data")
