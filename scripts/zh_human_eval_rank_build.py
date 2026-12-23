@@ -193,7 +193,7 @@ EX = """<table><tr><th>{h1}</th><th>A</th><th>B</th><th>C</th></tr>
 <tr><td class=t>{r1}</td><td>1</td><td>2</td><td>3</td></tr><tr><td class=t>{r2}</td><td>1</td><td>1</td><td>3</td></tr>
 <tr><td class=t>{r3}</td><td>1</td><td>2</td><td>2</td></tr><tr><td class=t>{r4}</td><td>1</td><td>1</td><td>1</td></tr></table>"""
 GS = a.group_size; HEX = dots([num(1) + chr(0x2824) + num(2) + chr(0x2824) + num(3)])
-INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style>{DOC_CSS}body{{font-size:11pt;line-height:1.42}}</style>
+INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style>{DOC_CSS}body{{font-size:10.5pt;line-height:1.38}}</style>
 <h1>盲文阅读评估：说明</h1>
 <p>感谢您参加。任务时间为一小时，中途可以休息。请独立完成，不要与其他人讨论，也不要查阅资料。</p>
 <h2>您拿到的材料</h2>
