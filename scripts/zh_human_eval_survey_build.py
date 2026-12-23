@@ -112,9 +112,9 @@ TITLE = ("盲文阅读评估：问卷", "Braille reading evaluation: survey")
 INTRO = ("请在完成全部题目之后填写。没有对错之分，可以跳过不想回答的问题。", "Please fill this in after finishing the items. There are no right or wrong answers, and you may skip any question.")
 # ---- print sheet
 h = [f"""<!doctype html><meta charset=utf-8><title>Survey</title><style>@page{{size:A4;margin:11mm 14mm}}
-body{{font-family:'PingFang SC','Songti SC','Noto Sans CJK SC','Microsoft YaHei',sans-serif;font-size:9.6pt;line-height:1.3;color:#000;margin:0}}
+body{{font-family:'PingFang SC','Songti SC','Noto Sans CJK SC','Microsoft YaHei',sans-serif;font-size:9.3pt;line-height:1.27;color:#000;margin:0}}
 h1{{font-size:14pt;margin:0 0 1mm}}h2{{font-size:10.5pt;margin:2.2mm 0 0.6mm;border-bottom:1px solid #000;padding-bottom:0.5mm}}h2 span,.e{{font-weight:normal;color:#333;font-size:8.6pt}}
-.q{{margin:1.3mm 0 0.3mm;font-weight:bold}}.o{{margin:0 0 0 5mm}}.o span.i{{display:inline-block;margin:0.3mm 4mm 0.3mm 0;white-space:nowrap}}.o.l span.i{{display:block;white-space:normal}}
+.q{{margin:1.3mm 0 0.3mm;font-weight:bold}}.o{{margin:0 0 0 5mm}}.o span.i{{display:inline-block;margin:0.3mm 4mm 0.3mm 0;white-space:nowrap}}.o.l span.i{{display:block;white-space:normal}}.o.c2{{columns:2}}.o.c2 span.i{{display:block;margin-right:0}}
 .b{{display:inline-block;width:3.6mm;height:3.6mm;border:1.2px solid #000;vertical-align:-0.6mm;margin-right:1.2mm}}.ln{{border-bottom:1px solid #000;height:6.5mm;margin-left:5mm}}
 .id{{margin:1mm 0}}</style><h1>{TITLE[0]}　<span class=e>{TITLE[1]}</span></h1>
 <div>{INTRO[0]}<br><span class=e>{INTRO[1]}</span></div><div class=id>编号 / ID：__________　　第 ____ 套 / Set ____</div>"""]
@@ -123,11 +123,11 @@ for zs, es, qs in S:
     h.append(f"<h2>{zs}　<span>{es}</span></h2>")
     for zq, eq, how, opts in qs:
         n += 1
-        h.append(f"<div class=q>{n}. {zq}{'（' + how[0] + '）' if how else ''}　<span class=e>{eq}{' (' + how[1] + ')' if how else ''}</span></div>")
+        h.append(f"<div class=q>{n}. {zq}{'（' + how[0] + '）' if how else ''}　<span class=e>{eq}{' (' + how[1] + ')' if how else ''}</span>{'　________' if '编号' in zq else ''}</div>")
         if opts:
-            long = max(len(o[1]) for o in opts) > 30
-            h.append(f"<div class='o{' l' if long else ''}'>" + "".join(f"<span class=i><span class=b></span>{j}. {zo}　<span class=e>{eo}</span></span>" for j, (zo, eo) in enumerate(opts, 1)) + "</div>")
-        else: h.append("<div class=ln></div>" * (1 if "编号" in zq else 2))
+            m = max(len(o[1]) for o in opts); cls = " l" if m > 40 else " c2" if len(opts) >= 5 else ""
+            h.append(f"<div class='o{cls}'>" + "".join(f"<span class=i><span class=b></span>{j}. {zo}　<span class=e>{eo}</span></span>" for j, (zo, eo) in enumerate(opts, 1)) + "</div>")
+        elif "编号" not in zq: h.append("<div class=ln></div>" * 2)
 open(f"{a.out}/survey.html", "w").write("".join(h))
 # ---- embossed Chinese version
 BRF = " A1B'K2L@CIF/MSP\"E3H9O6R^DJG>NTQ,*5<-U8V.%[$+X!&;:4\\0Z7(_?W]#Y)="
