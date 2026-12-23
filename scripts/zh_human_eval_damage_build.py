@@ -300,12 +300,11 @@ open(f"{a.out}/instructions.html", "w").write(INSTR)
 COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><style>{DOC_CSS}body{{font-size:9.3pt;line-height:1.3}}</style>
 <h1>协调人指南：打印与装订</h1>
 <h2>文件</h2>
-<p>共 3 套（每位标注者一套），每套 {NG} 组，每组 {GS} 题。文件在 <code>set_1</code>、<code>set_2</code>、<code>set_3</code> 三个文件夹里，每组有：</p>
-<table><tr><th>文件（以第 1 组为例）</th><th>用途</th></tr>
-<tr><td class=t><code>group_01.brf</code></td><td class=t>盲文刻印文件</td></tr>
-<tr><td class=t><code>group_01.pdf</code></td><td class=t>文字册，A4 单面打印</td></tr>
-<tr><td class=t><code>group_01_braille.txt</code></td><td class=t>备用：相同内容的 Unicode 盲文</td></tr></table>
-<p>每个文件夹里还有<b>整套合并文件</b>，一次即可印完一套：<code>all_groups.brf</code>（盲文刻印）、<code>all_groups.pdf</code>（文字册）。文字册每题都印有点字图，无法刻印时可以直接用文字册代替盲文册。另有 <code>instructions.pdf</code>（给标注者的说明，中文、英文各一页，每人一份），以及问卷 <code>survey.pdf</code>（一页）和它的盲文版 <code>survey.brf</code>：每人一份，<b>在全部标注结束后</b>填写，答案写在 <code>survey.pdf</code> 上（可由协调人代笔）。</p>
+<p>共 3 套（每位标注者一套），每套 {NG} 组，每组 {GS} 题。文件在 <code>set_1</code>、<code>set_2</code>、<code>set_3</code> 三个文件夹里，每个文件夹有两个文件：</p>
+<table><tr><th>文件</th><th>用途</th></tr>
+<tr><td class=t><code>all_groups.brf</code></td><td class=t>盲文刻印文件（整套）</td></tr>
+<tr><td class=t><code>all_groups.pdf</code></td><td class=t>文字册（整套），A4 单面打印</td></tr></table>
+<p>每个文件包含该套的全部 {NG} 组，<b>每组从新的一页开始</b>，页眉（盲文为每页第一行）标明组号，印出后请按组分开。文字册每题都印有点字图，无法刻印时可以直接用文字册代替盲文册。另有 <code>instructions.pdf</code>（给标注者的说明，中文、英文各一页，每人一份），以及问卷 <code>survey.pdf</code>（一页）和它的盲文版 <code>survey.brf</code>：每人一份，<b>在全部标注结束后</b>填写，答案写在 <code>survey.pdf</code> 上（可由协调人代笔）。</p>
 <p><b>三套的题目相同</b>，同一组号在三套里是同样的 {GS} 道题，只是题目顺序和 A/B/C 的顺序不同。每位标注者只使用自己那一套，盲文册和文字册必须是<b>同一套、同一组</b>。</p>
 <h2>印多少</h2>
 <ul><li>三位标注者都<b>从第 1 组开始、按组号顺序</b>做，这样每一道做过的题都有三个人的判断。</li>
@@ -313,7 +312,7 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <h2>刻印盲文</h2>
 <ul><li><code>.brf</code> 文件已经是盲文（Braille ASCII，北美六点对照表），请<b>逐方刻印，不要再经过汉盲翻译软件</b>，否则声调和分词会被改变。</li>
 <li>版面：每行最多 {a.cells} 方，每页最多 {a.lines} 行；文件中用换页符分页，每页第一行的“套号-组号-页码”标明它属于哪一组；段落之间不空行，每段盲文顶格开始，续行缩进两方，一段可以接排到下一页。单面刻印。如需其他格式或每行方数不同，请告诉我们。</li>
-<li>请先刻印第 1 套第 1 组第 1 页，与 <code>set_1/group_01_braille.txt</code> 第 1 页逐行比对，确认一致后再刻印其余部分。</li></ul>
+<li>请先刻印第 1 套第 1 组第 1 页，与 <code>set_1/all_groups.pdf</code> 第 1 页 1-1 题的点字图逐方比对（内容相同，换行位置不同），确认一致后再刻印其余部分。</li></ul>
 <h2>如何把盲文页和文字页对应起来</h2>
 <ol><li>盲文每页第一行是“套号-组号-页码”（如 {HEX} = 第 1 套第 2 组第 3 页），盲文册中每道题以“组号-题号”开头（如 2-7），文字册上每题左侧印有同样的题号，页眉右侧印有该页的题号范围。<b>两册按题号对应，页码不需要一致</b>（盲文册页数较多）。</li>
 <li>每刻印出一页，请用铅笔在该页右下角写上“套号-组号-页码”（如 1-2-3），方便明眼人整理。</li>
@@ -322,15 +321,14 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <h2>标注当天</h2>
 <ul><li>先请标注者阅读说明（或读给他们听），再开始。每人一套，独立完成，共一小时。</li>
 <li>名次用笔直接写在文字册的方框里。每组第 1 页填写编号（不必写真实姓名）、日期、开始和结束时间。</li>
-<li>结束后请把做过的文字册扫描或拍照发回，也可以把名次录入 <code>answers_entry.csv</code>。盲文册不必寄回。</li></ul>
+<li>结束后请把做过的文字册连同问卷扫描或拍照发回。盲文册不必寄回。</li></ul>
 <div class=en><h1>Coordinator guide: printing and assembly</h1>
 <h2>Files</h2>
-<p>There are 3 sets (one per annotator), each with {NG} groups of {GS} items. The files are in the folders <code>set_1</code>, <code>set_2</code> and <code>set_3</code>; each group has:</p>
-<table><tr><th>File (group 1 as the example)</th><th>What it is</th></tr>
-<tr><td class=t><code>group_01.brf</code></td><td class=t>Embosser file</td></tr>
-<tr><td class=t><code>group_01.pdf</code></td><td class=t>Print booklet, A4 single-sided</td></tr>
-<tr><td class=t><code>group_01_braille.txt</code></td><td class=t>Fallback: the same pages as Unicode braille</td></tr></table>
-<p>Each folder also has <b>the whole set in one file</b>, to produce a set in one job: <code>all_groups.brf</code> (embosser), and <code>all_groups.pdf</code> (print booklets). Every item in the print booklets also shows its braille as dots, so the print booklets can stand in for the embossed ones if embossing is not possible. There is also <code>instructions.pdf</code> (for annotators, one page Chinese and one page English; one copy each), and a survey, <code>survey.pdf</code> (one page) with its braille version <code>survey.brf</code>: one copy each, filled in <b>after all the annotation is finished</b>, with the answers written on <code>survey.pdf</code> (the coordinator may write them down).</p>
+<p>There are 3 sets (one per annotator), each with {NG} groups of {GS} items. The files are in the folders <code>set_1</code>, <code>set_2</code> and <code>set_3</code>; each folder has two files:</p>
+<table><tr><th>File</th><th>What it is</th></tr>
+<tr><td class=t><code>all_groups.brf</code></td><td class=t>Embosser file (whole set)</td></tr>
+<tr><td class=t><code>all_groups.pdf</code></td><td class=t>Print booklets (whole set), A4 single-sided</td></tr></table>
+<p>Each file holds all {NG} groups of the set. <b>Every group starts on a new page</b> and the page header (the first line of a braille page) gives the group number; separate the output by group. Every item in the print booklets also shows its braille as dots, so the print booklets can stand in for the embossed ones if embossing is not possible. There is also <code>instructions.pdf</code> (for annotators, one page Chinese and one page English; one copy each), and a survey, <code>survey.pdf</code> (one page) with its braille version <code>survey.brf</code>: one copy each, filled in <b>after all the annotation is finished</b>, with the answers written on <code>survey.pdf</code> (the coordinator may write them down).</p>
 <p><b>The three sets contain the same items</b>: a group number holds the same {GS} sentences in every set, with a different item order and A/B/C order. Each annotator uses only their own set, and a braille booklet and print booklet must come from the <b>same set and the same group</b>.</p>
 <h2>How much to produce</h2>
 <ul><li>All three annotators <b>start with group 1 and work in number order</b>, so that every item that gets judged is judged by all three.</li>
@@ -338,7 +336,7 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <h2>Embossing</h2>
 <ul><li>The <code>.brf</code> files are already braille (Braille ASCII, North American six-dot table). Emboss them <b>cell for cell, without running them through Chinese braille translation software</b>, which would change the tone marks and word spacing.</li>
 <li>Layout: at most {a.cells} cells per line and {a.lines} lines per page; pages are separated by form feeds, and the first line of each page (set-group-page) says which group it belongs to; there are no blank lines, every passage starts at the margin, continuation lines are indented two cells, and a passage may run on to the next page. Emboss single-sided. Tell us if another format or line width is needed.</li>
-<li>Emboss set 1, group 1, page 1 first and compare it line by line with page 1 of <code>set_1/group_01_braille.txt</code> before embossing the rest.</li></ul>
+<li>Emboss set 1, group 1, page 1 first and compare it cell by cell with the dot picture of item 1-1 on page 1 of <code>set_1/all_groups.pdf</code> (same content, different line breaks) before embossing the rest.</li></ul>
 <h2>Keeping braille pages and print pages together</h2>
 <ol><li>The first line of every braille page is "set-group-page" (for example {HEX} = set 1, group 2, page 3). In the braille booklet every item begins with "group-item" (for example 2-7); the print booklet shows the same number to the left of each item, and the range of items on a page at the right of its header. <b>The two booklets are matched by item number; their page numbers differ</b> (the braille booklet has more pages).</li>
 <li>As each embossed page comes out, pencil "set-group-page" (for example 1-2-3) in its bottom right corner so that sighted helpers can sort the pages.</li>
@@ -347,7 +345,7 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <h2>On the day</h2>
 <ul><li>Have each annotator read the instructions (or read them aloud) before starting. One set per person, working alone, one hour in total.</li>
 <li>Ranks are written with a pen in the boxes of the print booklet. On page 1 of each group the annotator fills in an ID (no real name needed), the date, and the start and end times.</li>
-<li>Afterwards, scan or photograph the print booklets that were used and send them back, or type the ranks into <code>answers_entry.csv</code>. The braille booklets do not need to be returned.</li></ul></div>"""
+<li>Afterwards, scan or photograph the print booklets that were used and send them back together with the surveys. The braille booklets do not need to be returned.</li></ul></div>"""
 if NS == 2: COORD = COORD.replace("A/B/C", "A/B")
 open(f"{a.out}/coordinator.html", "w").write(COORD)
 with open(f"{a.out}/answers_entry.csv", "w", newline="") as f:
