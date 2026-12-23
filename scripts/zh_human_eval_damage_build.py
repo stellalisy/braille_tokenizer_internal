@@ -38,11 +38,12 @@ ap.add_argument("--inputs", default="data/zh/damage")
 ap.add_argument("--conds", default="w5,w10,o5,o10")
 ap.add_argument("--reader", required=True, help="our reader's outputs, path with {cond} (e.g. fulltone_w5)")
 ap.add_argument("--lora", required=True, help="the damage-trained LoRA's outputs, path with {cond}")
-ap.add_argument("--mt5", default="exp/zh/damage/ref_vb_mt5/test_{cond}.jsonl")
+ap.add_argument("--mt5", default="exp/zh/damage/ref_vb_mt5/test_{cond}.jsonl", help="third system's outputs, or none")
+ap.add_argument("--third-name", default="vb_mt5", help="key name of the third system, e.g. reader_top for the reader without the print prior")
 a = ap.parse_args()
 def L(f): return {json.loads(l)["id"]: json.loads(l) for l in open(f)}
 FILES = {"reader": a.reader, "lora": a.lora}
-if a.mt5 != "none": FILES["vb_mt5"] = a.mt5   # --mt5 none: two-way items, reader against the fine-tuned model
+if a.mt5 != "none": FILES[a.third_name] = a.mt5   # --mt5 none: two-way items, reader against the fine-tuned model
 NS = len(FILES)
 CONDS = a.conds.split(",")
 inp = {c: L(f"{a.inputs}/test_fulltone_{c}.jsonl") for c in CONDS}
@@ -239,7 +240,7 @@ INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style
 <ul><li>以盲文为准：看汉字是否忠实于盲文所写的字词，而不是哪一段读起来更通顺。</li>
 <li>错字越少越好。改变意思的错误（人名、地名、数字、词语写错）比标点或格式上的差别更严重。</li>
 <li>加粗并带下划线的字是几段汉字之间<b>不同</b>的地方，方便您比较；它们不一定是错的，请对照盲文判断。</li>
-<li>个别题目只有两段汉字，只需填两个方框。每个方框都要填。如果某一题盲文读不清楚，请尽力判断，并在题号旁边写一个“?”。</li></ul>
+<li>有些题目只有两段汉字（两种方法写出了相同的文字），只需填两个方框。每个方框都要填。如果某一题盲文读不清楚，请尽力判断，并在题号旁边写一个“?”。</li></ul>
 <div class=en><h1>Braille reading evaluation: instructions</h1>
 <p>Thank you for taking part. The session lasts one hour and you may take breaks. Please work on your own, without discussing the items with others or looking anything up.</p>
 <h2>What you have</h2>
@@ -262,7 +263,7 @@ INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style
 <ul><li>Judge against the braille: is the text faithful to the words written in braille? Do not judge which text simply reads more smoothly.</li>
 <li>Fewer wrong characters is better. Errors that change the meaning (a wrong name, place, number or word) are more serious than differences in punctuation or formatting.</li>
 <li>Bold underlined characters mark where the texts <b>differ from each other</b>, to make comparing easier. They are not necessarily wrong; check them against the braille.</li>
-<li>A few items have only two texts; fill in two boxes. Fill in every box. If the braille of an item is hard to read, do your best and write a "?" next to the item number.</li></ul></div>"""
+<li>Some items have only two texts (two methods wrote the same text); fill in two boxes. Fill in every box. If the braille of an item is hard to read, do your best and write a "?" next to the item number.</li></ul></div>"""
 if NS == 2:
     EX2 = "<table><tr><th>{h}</th><th>A</th><th>B</th></tr><tr><td class=t>{r1}</td><td>1</td><td>2</td></tr><tr><td class=t>{r2}</td><td>2</td><td>1</td></tr><tr><td class=t>{r3}</td><td>1</td><td>1</td></tr></table>"
     for o, n in [
@@ -271,12 +272,12 @@ if NS == 2:
         ("如果两段或三段一样好（或一样差），请写相同的数字。只有在您确实分不出好坏时才并列。例如：", "如果两段一样好（或一样差），两个方框都写 1。只有在您确实分不出好坏时才并列。例如："),
         (EX.format(h1="情况", r1="三段各不相同，A 最好，C 最差", r2="A 和 B 一样好，C 较差", r3="A 最好，B 和 C 一样差", r4="三段一样好"), EX2.format(h="情况", r1="A 较好", r2="B 较好", r3="两段一样好")),
         ("加粗并带下划线的字是几段汉字之间", "加粗并带下划线的字是两段汉字之间"),
-        ("<li>个别题目只有两段汉字，只需填两个方框。每个方框都要填。", "<li>每个方框都要填。"),
+        ("<li>有些题目只有两段汉字（两种方法写出了相同的文字），只需填两个方框。每个方框都要填。", "<li>每个方框都要填。"),
         ("Read the three Chinese texts A, B and C for that item in the print booklet. They were written by three different methods", "Read the two Chinese texts A and B for that item in the print booklet. They were written by two different methods"),
         ("Decide which text <b>most accurately says what the braille says</b>, and write a rank in the box in front of each text with a pen: <b>1 is the best</b>, then 2, and 3 is the worst.", "Decide which text <b>more accurately says what the braille says</b>, and write a rank in the box in front of each text with a pen: <b>1 is the better one</b>, 2 the worse one."),
         ("If two or all three texts are equally good (or equally bad), give them the same number. Use a tie", "If the two texts are equally good (or equally bad), write 1 in both boxes. Use a tie"),
         (EX.format(h1="Situation", r1="All different: A best, C worst", r2="A and B equally good, C worse", r3="A best, B and C equally bad", r4="All three equally good"), EX2.format(h="Situation", r1="A better", r2="B better", r3="Equally good")),
-        ("<li>A few items have only two texts; fill in two boxes. Fill in every box.", "<li>Fill in every box."),
+        ("<li>Some items have only two texts (two methods wrote the same text); fill in two boxes. Fill in every box.", "<li>Fill in every box."),
     ]:
         assert INSTR.count(o) == 1, o[:40]; INSTR = INSTR.replace(o, n)
 open(f"{a.out}/instructions.html", "w").write(INSTR)
