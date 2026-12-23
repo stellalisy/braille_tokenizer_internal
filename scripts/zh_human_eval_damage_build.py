@@ -73,7 +73,7 @@ def wrap(text, width):
         assert len(cur) <= width, (cur, width)
     if cur.strip(): lines.append(cur)
     return lines
-def dots(lines, cell=4.3, dot=1.65, line=6.4, r=0.55):
+def dots(lines, cell=4.3, dot=1.65, line=6.0, r=0.55):
     """Dot picture of braille lines as inline SVG (mm units): raised dots black, no placeholders."""
     w = max(len(x) for x in lines) * cell; h = len(lines) * line
     cs = []
@@ -146,14 +146,14 @@ body{font-family:'PingFang SC','Songti SC','Noto Sans CJK SC','Microsoft YaHei',
 .page{page-break-after:always}
 .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:2mm;font-size:12pt;font-weight:bold}
 .id{font-size:10.5pt;margin-top:1.5mm}
-.item{border-bottom:1px solid #777;padding:2.5mm 0 2mm;display:flex;gap:3mm;page-break-inside:avoid}
+.item{border-bottom:1px solid #777;padding:2mm 0 1.5mm;display:flex;gap:3mm;page-break-inside:avoid}
 .item:last-child{border-bottom:0}.n{font-size:15pt;font-weight:bold;width:15mm;flex:none;line-height:1.1;white-space:nowrap}
 .body{flex:1}.br{margin:0 0 1.5mm}
-.c{display:flex;align-items:center;gap:3mm;font-size:14.5pt;margin:1.1mm 0}
+.c{display:flex;align-items:center;gap:3mm;font-size:13pt;line-height:1.25;margin:0.8mm 0}
 .d{font-weight:bold;text-decoration:underline;text-decoration-thickness:1.6px;text-underline-offset:2.5px}
-.dm{margin-top:2.5mm;padding-top:2mm;border-top:1px dashed #555}.q{font-size:10.5pt;margin-top:1mm}
+.dm{margin-top:1.6mm;padding-top:1.4mm;border-top:1px dashed #555}.q{font-size:10pt;margin-top:0.5mm}
 .sb{display:inline-block;width:5mm;height:5mm;border:1.4px solid #000;vertical-align:middle;margin-right:1.5mm}
-.box{width:9mm;height:9mm;border:1.6px solid #000;flex:none}.l{font-weight:bold;width:6mm;flex:none}
+.box{width:8.5mm;height:8.5mm;border:1.6px solid #000;flex:none}.l{font-weight:bold;width:6mm;flex:none}
 """
 two = 0; NP = 0
 for k in range(1, 4):
@@ -213,7 +213,7 @@ EX = """<table><tr><th>{h1}</th><th>A</th><th>B</th><th>C</th></tr>
 <tr><td class=t>{r1}</td><td>1</td><td>2</td><td>3</td></tr><tr><td class=t>{r2}</td><td>1</td><td>1</td><td>3</td></tr>
 <tr><td class=t>{r3}</td><td>1</td><td>2</td><td>2</td></tr><tr><td class=t>{r4}</td><td>1</td><td>1</td><td>1</td></tr></table>"""
 GS = a.group_size; HEX = dots([num(1) + chr(0x2824) + num(2) + chr(0x2824) + num(3)])
-INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style>{DOC_CSS}body{{font-size:10.5pt;line-height:1.38}}</style>
+INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style>{DOC_CSS}body{{font-size:9.6pt;line-height:1.32}}</style>
 <h1>盲文阅读评估：说明</h1>
 <p>感谢您参加。任务时间为一小时，中途可以休息。请独立完成，不要与其他人讨论，也不要查阅资料。</p>
 <h2>您拿到的材料</h2>
