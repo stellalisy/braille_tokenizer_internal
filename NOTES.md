@@ -1154,3 +1154,12 @@ Stella found the sentences short and sometimes incomplete, and the three texts h
 - Characters not shared by all candidates of an item are bold and underlined (computed between candidates only, never against the reference), and the instructions say these mark differences, not errors.
 - Added an ink-dot copy of each braille booklet at standard braille size (`set_N_braille_print`) as a fallback if embossing is not possible.
 The dataset has isolated sentences only, so no surrounding context can be shown.
+
+## 2026-12-23 (evening): human evaluation in groups of 20, up to 200 items
+
+Stella: 36 sentences will not fill an hour; filter the data for usable sentences whose outputs differ enough, prepare up to 200 items in groups of 20, shuffled within a group, so annotators do as many groups as they can and every judged item still has three judgments.
+- **Pool counts** (2,000 test sentences, the only ones with all three systems' outputs): 1,695 are complete sentences; 804 of those have 16-36 characters. Reader and fine-tuned LoRA texts differ (edit distance over characters, punctuation ignored) by at least 1 character in 382, at least 2 in 239, at least 3 in 140.
+- **Pool used: the 239 that differ by at least 2 characters.** In it the reader's text equals the reference for 111, the LoRA's for 12, mT5's for 0. The paper must state this selection rule: it conditions on the two systems disagreeing by two or more characters.
+- 200 sampled at random (seed 0), cut into 10 groups of 20 (reader exact 94, LoRA 8). All annotators get the same groups and work in order from group 1; item order within a group is shuffled per annotator; candidate positions balanced (each system 65-67 times in each position per set).
+- Per group and set: print booklet (7 pages, 3 items per page), embosser file (7 pages, 30 x 25), ink-dot copy, Unicode braille. Page label is set-group-page in braille digits. Each group's first page asks for start and end time.
+- Suggested to the coordinator: prepare groups 1-4 per annotator first.
