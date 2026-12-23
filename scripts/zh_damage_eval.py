@@ -123,7 +123,7 @@ def cmd_tune(a):
     for eps, miss, kf in itertools.product(EPS, MISS, KEEP_FULL):
         C = channel(dev, eps, miss, kf, pool)
         e, w = tune(f, C, ED, glen, SETTINGS[FULL])
-        res["channel_grid"].append({"eps": eps, "miss": miss, "keep_full": kf, "dev_cer": round(e, 3), "weights": w})
+        res["channel_grid"].append({"eps": eps, "miss": miss, "keep_full": kf, "dev_cer": round(float(e), 3), "weights": w})
         print(res["channel_grid"][-1], flush=True)
         if best is None or e < best[0]:
             best = (e, eps, miss, kf, C)
@@ -174,6 +174,7 @@ def cmd_tune(a):
         res["test"][cond]["oracle"] = round(cer(orc, gold), 2)
         res["test"][cond]["exact_in_beam"] = round(100 * sum(any(c["y"] == r["gold"] for c in r["cands"]) for r in rows) / len(rows), 1)
         print(cond, res["test"][cond], flush=True)
+    os.makedirs(f"{a.out}/{a.name}", exist_ok=True)
     json.dump({"results": res, "grid": GRID, "channel_grid_values": {"eps": EPS, "miss": MISS, "keep_full": KEEP_FULL},
                "dir": a.dir, "llm": a.llm, **meta()}, open(f"{a.out}/{a.name}/eval.json", "w"), ensure_ascii=False, indent=1)
 
