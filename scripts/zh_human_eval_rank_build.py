@@ -190,7 +190,7 @@ INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style
 <li>A few items have only two texts; fill in two boxes.</li>
 <li>Fill in every box. If the braille of an item is hard to read, do your best and write a "?" next to the item number.</li></ul></div>"""
 open(f"{a.out}/instructions.html", "w").write(INSTR)
-COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><style>{DOC_CSS}</style>
+COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><style>{DOC_CSS}body{{font-size:10pt;line-height:1.36}}</style>
 <h1>协调人指南：打印与装订</h1>
 <h2>文件</h2>
 <table><tr><th>文件</th><th>用途</th><th>份数</th></tr>
