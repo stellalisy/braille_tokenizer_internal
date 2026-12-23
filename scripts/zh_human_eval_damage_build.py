@@ -3,8 +3,8 @@
 Each item is one test sentence under one damage condition (writing or OCR profile, 5 or 10% of cells,
 on the fully tone-marked braille). The annotator sees
   1. the clean fully tone-marked braille of the sentence,
-  2. the texts three systems produced from the DAMAGED braille: our damage-trained reader, the
-     damage-trained fine-tuned Qwen3-1.7B (LoRA) and the released Vision-Braille mT5; identical texts
+  2. the texts the systems produced from the DAMAGED braille: our damage-trained reader, the
+     damage-trained fine-tuned Qwen3-1.7B (LoRA) and, unless --mt5 none, the released Vision-Braille mT5; identical texts
      are shown once; the annotator ranks them (1 = best, ties allowed),
   3. the damaged braille itself (marked by two full cells), and answers whether its errors look like
      errors met in real braille (yes / no / not sure).
@@ -41,7 +41,9 @@ ap.add_argument("--lora", required=True, help="the damage-trained LoRA's outputs
 ap.add_argument("--mt5", default="exp/zh/damage/ref_vb_mt5/test_{cond}.jsonl")
 a = ap.parse_args()
 def L(f): return {json.loads(l)["id"]: json.loads(l) for l in open(f)}
-FILES = {"reader": a.reader, "lora": a.lora, "vb_mt5": a.mt5}
+FILES = {"reader": a.reader, "lora": a.lora}
+if a.mt5 != "none": FILES["vb_mt5"] = a.mt5   # --mt5 none: two-way items, reader against the fine-tuned model
+NS = len(FILES)
 CONDS = a.conds.split(",")
 inp = {c: L(f"{a.inputs}/test_fulltone_{c}.jsonl") for c in CONDS}
 out_ = {c: {s: L(f.format(cond=f"fulltone_{c}")) for s, f in FILES.items()} for c in CONDS}
@@ -162,14 +164,15 @@ for k in range(1, 4):
     for g, members in enumerate(gids, 1):
         order = members[:]; random.Random(f"{a.seed}|order|{k}|{g}").shuffle(order)
         rot = [(0, 1, 2), (1, 2, 0), (2, 0, 1)]   # leftovers rotate over groups and sets, so no system favours a position
-        perms = list(itertools.permutations(range(3))) * (len(order) // 6) + [rot[(g + k + j) % 3] for j in range(len(order) % 6)]
+        if NS == 3: perms = list(itertools.permutations(range(3))) * (len(order) // 6) + [rot[(g + k + j) % 3] for j in range(len(order) % 6)]
+        else: perms = [(0, 1), (1, 0)] * (len(order) // 2) + [((0, 1), (1, 0))[(g + k) % 2]] * (len(order) % 2)
         random.Random(f"{a.seed}|perm|{k}|{g}").shuffle(perms)
         rows = []
         for n, i in enumerate(order, 1):
             same = {}
             for s in FILES: same.setdefault(txt(s, i), []).append(s)
             cands = list(same.items())
-            if len(cands) == 3: cands = [cands[j] for j in perms[n - 1]]   # positions balanced within the group
+            if len(cands) == NS: cands = [cands[j] for j in perms[n - 1]]   # positions balanced within the group
             else: random.Random(f"{a.seed}|cand|{k}|{i}").shuffle(cands)
             rows.append({"n": n, "id": i, "gold": gold(i), "reader_lora_distance": dist[i], "raw": {s: out_[cond_of[i]][s][i]["hyp"] for s in FILES},
                          "cond": cond_of[i], "damaged": inp[cond_of[i]][i]["braille"], "clean": inp[cond_of[i]][i]["braille_clean"],
@@ -260,6 +263,22 @@ INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style
 <li>Fewer wrong characters is better. Errors that change the meaning (a wrong name, place, number or word) are more serious than differences in punctuation or formatting.</li>
 <li>Bold underlined characters mark where the texts <b>differ from each other</b>, to make comparing easier. They are not necessarily wrong; check them against the braille.</li>
 <li>A few items have only two texts; fill in two boxes. Fill in every box. If the braille of an item is hard to read, do your best and write a "?" next to the item number.</li></ul></div>"""
+if NS == 2:
+    EX2 = "<table><tr><th>{h}</th><th>A</th><th>B</th></tr><tr><td class=t>{r1}</td><td>1</td><td>2</td></tr><tr><td class=t>{r2}</td><td>2</td><td>1</td></tr><tr><td class=t>{r3}</td><td>1</td><td>1</td></tr></table>"
+    for o, n in [
+        ("三段汉字 A、B、C。它们是三种不同方法", "两段汉字 A 和 B。它们是两种不同方法"),
+        ("哪一段汉字<b>最准确地表达了这句盲文的内容</b>，在每段前面的方框里用笔写上名次：<b>1 表示最好</b>，2 其次，3 最差。", "哪一段汉字<b>更准确地表达了这句盲文的内容</b>，在每段前面的方框里用笔写上名次：<b>1 表示较好</b>，2 表示较差。"),
+        ("如果两段或三段一样好（或一样差），请写相同的数字。只有在您确实分不出好坏时才并列。例如：", "如果两段一样好（或一样差），两个方框都写 1。只有在您确实分不出好坏时才并列。例如："),
+        (EX.format(h1="情况", r1="三段各不相同，A 最好，C 最差", r2="A 和 B 一样好，C 较差", r3="A 最好，B 和 C 一样差", r4="三段一样好"), EX2.format(h="情况", r1="A 较好", r2="B 较好", r3="两段一样好")),
+        ("加粗并带下划线的字是几段汉字之间", "加粗并带下划线的字是两段汉字之间"),
+        ("<li>个别题目只有两段汉字，只需填两个方框。每个方框都要填。", "<li>每个方框都要填。"),
+        ("Read the three Chinese texts A, B and C for that item in the print booklet. They were written by three different methods", "Read the two Chinese texts A and B for that item in the print booklet. They were written by two different methods"),
+        ("Decide which text <b>most accurately says what the braille says</b>, and write a rank in the box in front of each text with a pen: <b>1 is the best</b>, then 2, and 3 is the worst.", "Decide which text <b>more accurately says what the braille says</b>, and write a rank in the box in front of each text with a pen: <b>1 is the better one</b>, 2 the worse one."),
+        ("If two or all three texts are equally good (or equally bad), give them the same number. Use a tie", "If the two texts are equally good (or equally bad), write 1 in both boxes. Use a tie"),
+        (EX.format(h1="Situation", r1="All different: A best, C worst", r2="A and B equally good, C worse", r3="A best, B and C equally bad", r4="All three equally good"), EX2.format(h="Situation", r1="A better", r2="B better", r3="Equally good")),
+        ("<li>A few items have only two texts; fill in two boxes. Fill in every box.", "<li>Fill in every box."),
+    ]:
+        assert INSTR.count(o) == 1, o[:40]; INSTR = INSTR.replace(o, n)
 open(f"{a.out}/instructions.html", "w").write(INSTR)
 COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><style>{DOC_CSS}body{{font-size:9.3pt;line-height:1.3}}</style>
 <h1>协调人指南：打印与装订</h1>
@@ -312,10 +331,11 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <ul><li>Have each annotator read the instructions (or read them aloud) before starting. One set per person, working alone, one hour in total.</li>
 <li>Ranks are written with a pen in the boxes of the print booklet. On page 1 of each group the annotator fills in an ID (no real name needed), the date, and the start and end times.</li>
 <li>Afterwards, scan or photograph the print booklets that were used and send them back, or type the ranks into <code>answers_entry.csv</code>. The braille booklets do not need to be returned.</li></ul></div>"""
+if NS == 2: COORD = COORD.replace("A/B/C", "A/B")
 open(f"{a.out}/coordinator.html", "w").write(COORD)
 with open(f"{a.out}/answers_entry.csv", "w", newline="") as f:
-    w = csv.writer(f); w.writerow(["set", "annotator_id", "group", "item", "rank_A", "rank_B", "rank_C", "realistic (yes/no/unsure)"])
+    w = csv.writer(f); w.writerow(["set", "annotator_id", "group", "item", "rank_A", "rank_B"] + (["rank_C"] if NS == 3 else []) + ["realistic (yes/no/unsure)"])
     for k in "123":
         for g, rows in key["sets"][k].items():
-            for r in rows: w.writerow([k, "", g, r["n"], "", "", "" if len(r["candidates"]) == 3 else "-", ""])
+            for r in rows: w.writerow([k, "", g, r["n"], "", ""] + (["" if len(r["candidates"]) == 3 else "-"] if NS == 3 else []) + [""])
 print(json.dumps(stats, ensure_ascii=False))
