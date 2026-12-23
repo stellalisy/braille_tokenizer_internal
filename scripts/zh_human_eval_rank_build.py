@@ -4,7 +4,7 @@ Each item: one test sentence shown as fully tone-marked braille, and the texts t
 from the 10%-tone braille of the same sentence: our reader, the fine-tuned Qwen3-1.7B (LoRA) and the
 Vision-Braille mT5 model. Identical texts are shown once. Annotators rank the texts (1 = best, ties
 allowed). All three annotators judge the same sentences; item order and candidate order are shuffled
-per annotator. Sentences are sampled at random from test sentences of --min-chars to --max-chars
+per annotator. Sentences are sampled at random from test complete sentences of --min-chars to --max-chars
 characters where the reader and the fine-tuned model differ.
 
 Print page p and embossed page p of a set hold the same items; every embossed page starts with
@@ -16,16 +16,16 @@ Writes set_{1,2,3}.html (print sheets, one .page div per A4 page), set_{1,2,3}.b
 CRLF, form feed between pages), set_{1,2,3}_braille.txt (the same pages in Unicode braille), set_{1,2,3}_braille_print.html (the same pages as ink dots),
 instructions.html, coordinator.html, answers_entry.csv and key.json (system identities; keep away
 from annotators)."""
-import argparse, json, os, random, html, csv, itertools
+import argparse, json, os, random, html, csv, itertools, difflib, re
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", required=True)
 ap.add_argument("--seed", type=int, default=0)
-ap.add_argument("--max-chars", type=int, default=30)
-ap.add_argument("--min-chars", type=int, default=8)
-ap.add_argument("--items", type=int, default=40)
+ap.add_argument("--max-chars", type=int, default=36)
+ap.add_argument("--min-chars", type=int, default=16)
+ap.add_argument("--items", type=int, default=36)
 ap.add_argument("--cells", type=int, default=30, help="cells per embossed line")
 ap.add_argument("--lines", type=int, default=25, help="lines per embossed page")
-ap.add_argument("--per-page", type=int, default=4)
+ap.add_argument("--per-page", type=int, default=3)
 a = ap.parse_args()
 def L(f): return {json.loads(l)["id"]: json.loads(l) for l in open(f)}
 FILES = {"reader": "exp/zh/beam/k64/test_10per_Qwen3-1.7B_reader+channel+braille+llm.jsonl",
@@ -79,7 +79,22 @@ def show(t):
         o.append(FW[c] if c in FW and not between_digits else c)
     return "".join(o).strip()
 ids = sorted(data)
-ok = lambda i: a.min_chars <= len(data[i]["zh"]) <= a.max_chars
+def complete(t):
+    """A whole sentence: starts with a character (or an opening quote), ends with sentence-final
+    punctuation, quotes and brackets balanced, no bracketed fragment."""
+    return bool(re.match(r"^[“《]?[\u4e00-\u9fff]", t) and re.search(r"[。！？][”』」]?$", t)
+                and t.count("“") == t.count("”") and t.count("（") == t.count("）") and t.count("《") == t.count("》")
+                and not re.search(r"[\[\]()（）]", t))
+def marked(t, others):
+    """HTML of t with the characters that are not shared with every other candidate underlined."""
+    keep = None
+    for o in others:
+        m = set()
+        for blk in difflib.SequenceMatcher(None, t, o, autojunk=False).get_matching_blocks(): m.update(range(blk.a, blk.a + blk.size))
+        keep = m if keep is None else keep & m
+    keep = keep if keep is not None else set(range(len(t)))
+    return "".join(html.escape(c) if j in keep else f"<span class=d>{html.escape(c)}</span>" for j, c in enumerate(t))
+ok = lambda i: a.min_chars <= len(data[i]["zh"]) <= a.max_chars and complete(data[i]["zh"])
 differ = [i for i in ids if ok(i) and show(out_["reader"][i]["hyp"]) != show(out_["lora"][i]["hyp"])]
 random.Random(a.seed).shuffle(differ)
 chosen = differ[:a.items]
@@ -101,6 +116,7 @@ body{font-family:'PingFang SC','Songti SC','Noto Sans CJK SC','Microsoft YaHei',
 .item:last-child{border-bottom:0}.n{font-size:20pt;font-weight:bold;width:11mm;flex:none;line-height:1}
 .body{flex:1}.br{margin:0 0 1.5mm}
 .c{display:flex;align-items:center;gap:3mm;font-size:14.5pt;margin:1.1mm 0}
+.d{font-weight:bold;text-decoration:underline;text-decoration-thickness:1.6px;text-underline-offset:2.5px}
 .box{width:9mm;height:9mm;border:1.6px solid #000;flex:none}.l{font-weight:bold;width:6mm;flex:none}
 """
 for k in range(1, 4):
@@ -130,7 +146,7 @@ for k in range(1, 4):
         uni.append("\n".join(lines)); brf.append("\r\n".join(to_brf(x) for x in lines))
         it = ""
         for r in page:
-            cs = "".join(f"<div class=c><div class=box></div><div class=l>{c['letter']}</div><div>{html.escape(c['text'])}</div></div>" for c in r["candidates"])
+            cs = "".join(f"<div class=c><div class=box></div><div class=l>{c['letter']}</div><div>{marked(c['text'], [o['text'] for o in r['candidates'] if o is not c])}</div></div>" for c in r["candidates"])
             it += f"<div class=item><div class=n>{r['n']}</div><div class=body><div class=br>{dots(r['braille_lines'])}</div>{cs}</div></div>"
         idline = "<div class=id>编号 / ID：______________　　日期 / Date：______________</div>" if p == 1 else ""
         htm.append(f"<div class=page><div class=hd><span>第 {k} 套 · 第 {p} 页（共 {len(pages)} 页）　Set {k} · Page {p} of {len(pages)}</span>{dots([head])}</div>{idline}{it}</div>")
@@ -169,6 +185,7 @@ INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style
 <h2>判断标准</h2>
 <ul><li>以盲文为准：看汉字是否忠实于盲文所写的字词，而不是哪一段读起来更通顺。</li>
 <li>错字越少越好。改变意思的错误（人名、地名、数字、词语写错）比标点或格式上的差别更严重。</li>
+<li>加粗并带下划线的字是几段汉字之间<b>不同</b>的地方，方便您比较；它们不一定是错的，请对照盲文判断。</li>
 <li>个别题目只有两段汉字，只需填两个方框。</li>
 <li>每个方框都要填。如果某一题盲文读不清楚，请尽力判断，并在题号旁边写一个“?”。</li></ul>
 <div class=en><h1>Braille reading evaluation: instructions</h1>
@@ -187,6 +204,7 @@ INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style
 <h2>How to judge</h2>
 <ul><li>Judge against the braille: is the text faithful to the words written in braille? Do not judge which text simply reads more smoothly.</li>
 <li>Fewer wrong characters is better. Errors that change the meaning (a wrong name, place, number or word) are more serious than differences in punctuation or formatting.</li>
+<li>Bold underlined characters mark where the texts <b>differ from each other</b>, to make comparing easier. They are not necessarily wrong; check them against the braille.</li>
 <li>A few items have only two texts; fill in two boxes.</li>
 <li>Fill in every box. If the braille of an item is hard to read, do your best and write a "?" next to the item number.</li></ul></div>"""
 open(f"{a.out}/instructions.html", "w").write(INSTR)

@@ -1145,3 +1145,12 @@ Replaces the pairwise plan of 2026-12-22 (script `scripts/zh_human_eval_build.py
 - Print layout: 4 items per page, 10 pages per set; print page p and embossed page p hold the same items; each embossed page starts with "set-page" in braille digits and each item with its number; the print sheet carries a dot picture with the same line breaks as the embossed page. BRF: 30 cells x 25 lines, CRLF, form feeds; long words break only after a tone cell.
 - Build: `/usr/bin/python3 scripts/zh_human_eval_rank_build.py --out exp/human_eval/zh_rank` (materials not committed). PDFs are made from the HTML with headless Chrome on the laptop.
 - Open: whether a word split across embossed lines needs a hyphen cell in Chinese braille (none is added now); scoring script once forms return.
+
+## 2026-12-23 (later): human-evaluation sheets revised after Stella read them
+
+Stella found the sentences short and sometimes incomplete, and the three texts hard to tell apart at a glance. Changes in `scripts/zh_human_eval_rank_build.py`:
+- Sentences are now complete sentences of 16-36 characters (start with a character or opening quote, end with 。！？, balanced quotes, no bracketed fragments); mean 27 characters. Pool: 386 such test sentences where reader and LoRA differ (of 804 length-eligible).
+- 36 items per annotator (was 40), 3 per page, 12 pages per set, to keep the hour with longer sentences. Of the 36, the reader's output equals the reference for 18, the LoRA's for 5, mT5's for 0; 3 items show two texts.
+- Characters not shared by all candidates of an item are bold and underlined (computed between candidates only, never against the reference), and the instructions say these mark differences, not errors.
+- Added an ink-dot copy of each braille booklet at standard braille size (`set_N_braille_print`) as a fallback if embossing is not possible.
+The dataset has isolated sentences only, so no surrounding context can be shown.
