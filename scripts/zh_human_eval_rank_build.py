@@ -12,13 +12,13 @@ get the same groups and work through them in order, so every judged item has thr
 order within a group and candidate positions are shuffled per annotator.
 
 Print page p and embossed page p of a group hold the same items; every embossed page starts with
-"set-group-page" in braille digits and every item starts with its number.
+"set-group-page" in braille digits and every item starts with "group-item" (for example 3-12).
 
 Usage (repo root, CPU only):
   /usr/bin/python3 scripts/zh_human_eval_rank_build.py --out exp/human_eval/zh_rank
 Writes set_{1,2,3}/group_NN.html (print sheets), group_NN.brf (Braille ASCII, CRLF, form feed between
-pages), group_NN_braille.txt (Unicode braille), group_NN_braille_print.html (the same pages as ink
-dots), and instructions.html, coordinator.html, answers_entry.csv, key.json (system identities; keep
+pages), group_NN_braille.txt (Unicode braille), all_groups.html / all_groups.brf (the whole set in one
+file), and instructions.html, coordinator.html, answers_entry.csv, key.json (system identities; keep
 away from annotators)."""
 import argparse, json, os, random, html, csv, itertools, difflib, re
 ap = argparse.ArgumentParser()
@@ -133,17 +133,16 @@ body{font-family:'PingFang SC','Songti SC','Noto Sans CJK SC','Microsoft YaHei',
 .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:2mm;font-size:12pt;font-weight:bold}
 .id{font-size:10.5pt;margin-top:1.5mm}
 .item{border-bottom:1px solid #777;padding:2.5mm 0 2mm;display:flex;gap:3mm;page-break-inside:avoid}
-.item:last-child{border-bottom:0}.n{font-size:20pt;font-weight:bold;width:11mm;flex:none;line-height:1}
+.item:last-child{border-bottom:0}.n{font-size:15pt;font-weight:bold;width:15mm;flex:none;line-height:1.1;white-space:nowrap}
 .body{flex:1}.br{margin:0 0 1.5mm}
 .c{display:flex;align-items:center;gap:3mm;font-size:14.5pt;margin:1.1mm 0}
 .d{font-weight:bold;text-decoration:underline;text-decoration-thickness:1.6px;text-underline-offset:2.5px}
 .box{width:9mm;height:9mm;border:1.6px solid #000;flex:none}.l{font-weight:bold;width:6mm;flex:none}
 """
-INK_CSS = "@page{size:A4;margin:14mm 15mm}body{margin:0;font-family:'PingFang SC',sans-serif}.pg{page-break-after:always}.ft{font-size:9pt;color:#444;margin-bottom:5mm}"
 two = 0; NP = 0
 for k in range(1, 4):
     os.makedirs(f"{a.out}/set_{k}", exist_ok=True); key["sets"][str(k)] = {}
-    all_brf, all_htm, all_ink = [], [], []
+    all_brf, all_htm = [], []
     for g, members in enumerate(gids, 1):
         order = members[:]; random.Random(f"{a.seed}|order|{k}|{g}").shuffle(order)
         rot = [(0, 1, 2), (1, 2, 0), (2, 0, 1)]   # leftovers rotate over groups and sets, so no system favours a position
@@ -157,7 +156,7 @@ for k in range(1, 4):
             if len(cands) == 3: cands = [cands[j] for j in perms[n - 1]]   # positions balanced within the group
             else: random.Random(f"{a.seed}|cand|{k}|{i}").shuffle(cands)
             rows.append({"n": n, "id": i, "gold": gold(i), "reader_lora_distance": dist[i], "raw": {s: out_[s][i]["hyp"] for s in FILES},
-                         "braille_lines": wrap(num(n) + " " + data[i]["full"].strip(), a.cells),
+                         "braille_lines": wrap(num(g) + "\u2824" + num(n) + " " + data[i]["full"].strip(), a.cells),
                          "candidates": [{"letter": "ABC"[j], "systems": sy, "text": t} for j, (t, sy) in enumerate(cands)]})
         if k == 1: two += sum(len(r["candidates"]) == 2 for r in rows)
         pages = [rows[p:p + a.per_page] for p in range(0, len(rows), a.per_page)]; NP = max(NP, len(pages))
@@ -173,21 +172,18 @@ for k in range(1, 4):
             it = ""
             for r in page:
                 cs = "".join(f"<div class=c><div class=box></div><div class=l>{c['letter']}</div><div>{marked(c['text'], [o['text'] for o in r['candidates'] if o is not c])}</div></div>" for c in r["candidates"])
-                it += f"<div class=item><div class=n>{r['n']}</div><div class=body><div class=br>{dots(r['braille_lines'])}</div>{cs}</div></div>"
+                it += f"<div class=item><div class=n>{g}-{r['n']}</div><div class=body><div class=br>{dots(r['braille_lines'])}</div>{cs}</div></div>"
             idline = "<div class=id>编号 / ID：__________　日期 / Date：__________　开始时间 / Start：________　结束时间 / End：________</div>" if p == 1 else ""
             htm.append(f"<div class=page><div class=hd><span>第 {k} 套 · 第 {g} 组 · 第 {p} 页（共 {len(pages)} 页）　Set {k} · Group {g} · Page {p} of {len(pages)}</span>{dots([head])}</div>{idline}{it}</div>")
         base = f"{a.out}/set_{k}/group_{g:02d}"
-        ink = "".join(f"<div class=pg><div class=ft>第 {k} 套 · 第 {g} 组 · 第 {p} 页　Set {k} · Group {g} · Page {p} of {len(pages)}（盲文点字打印版 / braille printed as dots）</div>{dots(u.split(chr(10)), cell=6.0, dot=2.5, line=10.0, r=0.75)}</div>" for p, u in enumerate(uni, 1))
-        open(base + "_braille_print.html", "w").write(f"<!doctype html><meta charset=utf-8><title>Set {k} group {g} braille</title><style>{INK_CSS}</style>{ink}")
         open(base + ".brf", "w", newline="").write("\r\n\f".join(brf) + "\r\n")
         open(base + "_braille.txt", "w").write("\n\f\n".join(uni) + "\n")
         open(base + ".html", "w").write(f"<!doctype html><meta charset=utf-8><title>Set {k} group {g}</title><style>{CSS}</style>{''.join(htm)}")
-        all_brf += brf; all_htm += htm; all_ink.append(ink)
+        all_brf += brf; all_htm += htm
         key["sets"][str(k)][str(g)] = [{kk: v for kk, v in r.items() if kk != "braille_lines"} | {"page": (r["n"] - 1) // a.per_page + 1} for r in rows]
     # the whole set in one file each, for printing everything in one job
     open(f"{a.out}/set_{k}/all_groups.brf", "w", newline="").write("\r\n\f".join(all_brf) + "\r\n")
     open(f"{a.out}/set_{k}/all_groups.html", "w").write(f"<!doctype html><meta charset=utf-8><title>Set {k}</title><style>{CSS}</style>{''.join(all_htm)}")
-    open(f"{a.out}/set_{k}/all_groups_braille_print.html", "w").write(f"<!doctype html><meta charset=utf-8><title>Set {k} braille</title><style>{INK_CSS}</style>{''.join(all_ink)}")
 stats["two_candidate_items"] = two; stats["pages_per_group"] = NP
 key["stats"] = stats
 json.dump(key, open(f"{a.out}/key.json", "w"), ensure_ascii=False, indent=1)
@@ -204,7 +200,7 @@ INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style
 <p>感谢您参加。任务时间为一小时，中途可以休息。请独立完成，不要与其他人讨论，也不要查阅资料。</p>
 <h2>您拿到的材料</h2>
 <ul><li>题目分成若干<b>组</b>，每组 {GS} 题。每一组有一本<b>盲文册</b>（凸点纸）和一本<b>文字册</b>（普通打印纸），两册的页码和题号完全对应。</li>
-<li>盲文册每页第一行是“套号-组号-页码”，例如 {HEX} 表示第 1 套第 2 组第 3 页；每道题以题号开头。文字册每页右上角印有同样的点字。</li>
+<li>盲文册每页第一行是“套号-组号-页码”，例如 {HEX} 表示第 1 套第 2 组第 3 页；每道题以“组号-题号”开头，例如 2-7 是第 2 组第 7 题。文字册每页右上角印有同样的点字。</li>
 <li>文字册每题上方的点字图与盲文册内容相同，换行位置也相同。您可以摸读盲文册，也可以看点字图。</li></ul>
 <h2>做题顺序</h2>
 <ul><li>请<b>从第 1 组开始，按组号顺序</b>做，做完一组再做下一组。</li>
@@ -226,7 +222,7 @@ INSTR = f"""<!doctype html><meta charset=utf-8><title>Instructions</title><style
 <p>Thank you for taking part. The session lasts one hour and you may take breaks. Please work on your own, without discussing the items with others or looking anything up.</p>
 <h2>What you have</h2>
 <ul><li>The items come in <b>groups</b> of {GS}. Each group has a <b>braille booklet</b> (embossed) and a <b>print booklet</b> (ordinary paper); page numbers and item numbers match exactly between the two.</li>
-<li>The first line of every braille page is "set-group-page", for example {HEX} means set 1, group 2, page 3; every item begins with its number. The same dots are printed at the top right of each print page.</li>
+<li>The first line of every braille page is "set-group-page", for example {HEX} means set 1, group 2, page 3; every item begins with "group-item", for example 2-7 is item 7 of group 2. The same dots are printed at the top right of each print page.</li>
 <li>The dot picture above the texts of each item in the print booklet shows the same braille as the embossed page, with the same line breaks. You may read the embossed booklet by touch or read the dot picture.</li></ul>
 <h2>Order of work</h2>
 <ul><li><b>Start with group 1 and work through the groups in number order</b>, finishing one group before starting the next.</li>
@@ -252,9 +248,8 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <table><tr><th>文件（以第 1 组为例）</th><th>用途</th></tr>
 <tr><td class=t><code>group_01.brf</code></td><td class=t>盲文刻印文件</td></tr>
 <tr><td class=t><code>group_01.pdf</code></td><td class=t>文字册，A4 单面打印</td></tr>
-<tr><td class=t><code>group_01_braille_print.pdf</code></td><td class=t>备用：盲文册的普通纸点字打印版（无法刻印时使用）</td></tr>
 <tr><td class=t><code>group_01_braille.txt</code></td><td class=t>备用：相同内容的 Unicode 盲文</td></tr></table>
-<p>每个文件夹里还有<b>整套合并文件</b>，一次即可印完一套（{NG * NP} 页）：<code>all_groups.brf</code>（盲文刻印）、<code>all_groups.pdf</code>（文字册）、<code>all_groups_braille_print.pdf</code>（备用点字打印版）。另有 <code>instructions.pdf</code>（给标注者的说明，中文、英文各一页，每人一份）。</p>
+<p>每个文件夹里还有<b>整套合并文件</b>，一次即可印完一套（{NG * NP} 页）：<code>all_groups.brf</code>（盲文刻印）、<code>all_groups.pdf</code>（文字册）。文字册每题都印有点字图，无法刻印时可以直接用文字册代替盲文册。另有 <code>instructions.pdf</code>（给标注者的说明，中文、英文各一页，每人一份）。</p>
 <p><b>三套的题目相同</b>，同一组号在三套里是同样的 {GS} 道题，只是题目顺序和 A/B/C 的顺序不同。每位标注者只使用自己那一套，盲文册和文字册必须是<b>同一套、同一组</b>。</p>
 <h2>印多少</h2>
 <ul><li>三位标注者都<b>从第 1 组开始、按组号顺序</b>做，这样每一道做过的题都有三个人的判断。</li>
@@ -264,7 +259,7 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <li>版面：每行最多 {a.cells} 方，每页最多 {a.lines} 行；文件中用换页符分页，每组正好 {NP} 页（合并文件中每 {NP} 页是一组）。单面刻印。如需其他格式或每行方数不同，请告诉我们。</li>
 <li>请先刻印第 1 套第 1 组第 1 页，与 <code>set_1/group_01.pdf</code> 第 1 页的点字图逐行比对，确认一致后再刻印其余部分。</li></ul>
 <h2>如何把盲文页和文字页对应起来</h2>
-<ol><li>盲文每页第一行是“套号-组号-页码”（如 {HEX} = 第 1 套第 2 组第 3 页），文字册每页右上角印有相同的点字，左上角有文字页码。同一页码的盲文页和文字页是相同的 {a.per_page} 道题，每道题以题号开头。</li>
+<ol><li>盲文每页第一行是“套号-组号-页码”（如 {HEX} = 第 1 套第 2 组第 3 页），文字册每页右上角印有相同的点字，左上角有文字页码。同一页码的盲文页和文字页是相同的 {a.per_page} 道题，每道题以“组号-题号”开头（如 2-7）。</li>
 <li>每刻印出一页，请用铅笔在该页右下角写上“套号-组号-页码”（如 1-2-3），方便明眼人整理。</li>
 <li><b>每一组装订成两本</b>：盲文册按页码排好，左上角装订；文字册同样排好，左上角装订。标注时两本并排摆放，同步翻页。</li>
 <li>每位标注者一个文件袋，写上“第 N 套”，里面按组号放好各组的两本册子和一份说明。</li></ol>
@@ -278,9 +273,8 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <table><tr><th>File (group 1 as the example)</th><th>What it is</th></tr>
 <tr><td class=t><code>group_01.brf</code></td><td class=t>Embosser file</td></tr>
 <tr><td class=t><code>group_01.pdf</code></td><td class=t>Print booklet, A4 single-sided</td></tr>
-<tr><td class=t><code>group_01_braille_print.pdf</code></td><td class=t>Fallback: the braille booklet printed as dots on plain paper, if embossing is not possible</td></tr>
 <tr><td class=t><code>group_01_braille.txt</code></td><td class=t>Fallback: the same pages as Unicode braille</td></tr></table>
-<p>Each folder also has <b>the whole set in one file</b>, to produce a set in one job ({NG * NP} pages): <code>all_groups.brf</code> (embosser), <code>all_groups.pdf</code> (print booklets) and <code>all_groups_braille_print.pdf</code> (fallback dot print). There is also <code>instructions.pdf</code> (for annotators, one page Chinese and one page English; one copy each).</p>
+<p>Each folder also has <b>the whole set in one file</b>, to produce a set in one job ({NG * NP} pages): <code>all_groups.brf</code> (embosser), and <code>all_groups.pdf</code> (print booklets). Every item in the print booklets also shows its braille as dots, so the print booklets can stand in for the embossed ones if embossing is not possible. There is also <code>instructions.pdf</code> (for annotators, one page Chinese and one page English; one copy each).</p>
 <p><b>The three sets contain the same items</b>: a group number holds the same {GS} sentences in every set, with a different item order and A/B/C order. Each annotator uses only their own set, and a braille booklet and print booklet must come from the <b>same set and the same group</b>.</p>
 <h2>How much to produce</h2>
 <ul><li>All three annotators <b>start with group 1 and work in number order</b>, so that every item that gets judged is judged by all three.</li>
@@ -290,7 +284,7 @@ COORD = f"""<!doctype html><meta charset=utf-8><title>Coordinator guide</title><
 <li>Layout: at most {a.cells} cells per line and {a.lines} lines per page; pages are separated by form feeds and each group is exactly {NP} pages (in the whole-set file, every {NP} pages are one group). Emboss single-sided. Tell us if another format or line width is needed.</li>
 <li>Emboss set 1, group 1, page 1 first and compare it line by line with the dot pictures on page 1 of <code>set_1/group_01.pdf</code> before embossing the rest.</li></ul>
 <h2>Keeping braille pages and print pages together</h2>
-<ol><li>The first line of every braille page is "set-group-page" (for example {HEX} = set 1, group 2, page 3). The same dots are printed at the top right of each print page, with the page number in print at the top left. A braille page and the print page with the same number hold the same {a.per_page} items, and every item begins with its number.</li>
+<ol><li>The first line of every braille page is "set-group-page" (for example {HEX} = set 1, group 2, page 3). The same dots are printed at the top right of each print page, with the page number in print at the top left. A braille page and the print page with the same number hold the same {a.per_page} items, and every item begins with "group-item" (for example 2-7).</li>
 <li>As each embossed page comes out, pencil "set-group-page" (for example 1-2-3) in its bottom right corner so that sighted helpers can sort the pages.</li>
 <li><b>Bind each group as two booklets</b>: the braille pages in order, stapled at the top left, and the print pages in the same order, stapled at the top left. The annotator lays them side by side and turns the pages together.</li>
 <li>One folder per annotator, labelled "Set N", holding the two booklets of each group in group order and one copy of the instructions.</li></ol>
