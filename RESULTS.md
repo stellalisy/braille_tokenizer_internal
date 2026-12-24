@@ -821,3 +821,25 @@ Same damage-trained reader and stored 64 candidates, rescored with Qwen3-8B (rev
 |---|---|---|---|---|---|---|---|---|---|---|
 | Qwen3-1.7B | 3.16 | 6.99 | 11.55 | 8.35 | 14.87 | 1.21 | 2.17 | 3.88 | 2.76 | 5.80 |
 | Qwen3-8B | 3.04 | 6.81 | 11.38 | 8.25 | 14.57 | 1.08 | 2.03 | 3.66 | 2.63 | 5.64 |
+
+### Chinese damage: all 20 conditions, 1.7B and 8B (2026-12-24)
+
+Conditions: clean; dot flips 2/5/10% (f); writing 2/5/10% (w); OCR 2/5/10% (o); on 10%-tone (2,000 sentences) and full-tone braille (1,832). Jobs 688482-688506 (`scripts/zh_damage_complete_submit.sh`, `scripts/zh_damage_extra_submit.sh`), about 18 GPU-hours. Intervals: `exp/zh/damage/ci_all.json` (1.7B), `ci_8b_all.json` (8B), paired bootstrap, 10,000 resamples.
+
+Test CER (%), columns clean, f2, f5, f10, w2, w5, w10, o2, o5, o10:
+
+| System | 10%-tone | full tone |
+|---|---|---|
+| Reader, 1.7B prior (`ours`) | 3.16, 3.89, 6.32, 9.93, 4.40, 6.99, 11.55, 5.23, 8.35, 14.87 | 1.21, 1.47, 2.12, 3.27, 1.46, 2.17, 3.88, 1.69, 2.76, 5.80 |
+| Reader, 8B prior (`ours_8b`) | 3.04, 3.79, 6.12, 9.74, 4.25, 6.81, 11.38, 5.08, 8.25, 14.57 | 1.08, 1.34, 1.93, 3.10, 1.34, 2.03, 3.66, 1.54, 2.63, 5.64 |
+| Damage-trained LoRA 1.7B | 6.72, 7.93, 9.95, 16.39, 8.89, 10.55, 15.88, 8.27, 11.03, 15.46 | 3.38, 4.49, 6.13, 10.40, 4.48, 5.90, 9.36, 4.48, 6.59, 10.00 |
+| Damage-trained LoRA 8B (`lora_q8b`) | 4.59, 4.93, 6.77, 9.78, 5.52, 6.47, 9.81, 5.32, 7.40, 11.83 | 1.94, 2.50, 3.56, 6.27, 2.52, 3.44, 5.59, 2.63, 3.68, 6.54 |
+| Best candidate in the reader's beam | 2.05, 2.69, 4.90, 8.32, 3.09, 5.59, 10.09, 3.90, 6.99, 13.08 | 0.42, 0.63, 1.17, 2.15, 0.62, 1.23, 2.73, 0.81, 1.74, 4.51 |
+
+Clean-trained reader with 64 candidates (`reader_clean_k64`; clean, w5, w10, o5, o10): 10%-tone 2.50, 21.10, 45.07, 19.84, 39.75; full tone 1.46, 22.24, 47.57, 18.63, 41.76.
+
+- **1.7B:** the reader is ahead of the fine-tuned LLM in all 20 conditions and the interval excludes zero in 19 (10%-tone o10: 0.59, -1.03 to 2.12).
+- **8B, full tone:** the reader is ahead in all 10, interval excludes zero in 9 (o10: 0.90, -0.06 to 1.81).
+- **8B, 10% of tones:** the reader is ahead on clean (1.55, 0.44 to 3.11), f2 and w2; level on f5, f10, o2, w5, o5; **behind on w10 (-1.57, -3.05 to -0.17) and o10 (-2.74, -4.69 to -0.66)**.
+- **Exact sentences:** the reader reads more sentences exactly than the fine-tuned LLM in all 20 conditions at both sizes, including where its CER is higher (8B, 10%-tone w10: 37.3 against 23.4%; o10: 27.2 against 20.0%).
+- **The beam is the limit on tone-less heavy damage:** the fine-tuned 8B (9.81, 11.83) is below the best candidate in the reader's beam (10.09, 13.08) on 10%-tone w10 and o10.
