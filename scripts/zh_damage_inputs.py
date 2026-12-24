@@ -19,7 +19,9 @@ import argparse, json, os, random, subprocess, sys
 sys.path.insert(0, ".")
 from brltok.noise import braille_noise, flip_dots  # noqa: E402
 SEED = "zh-damage-v1"
-CONDS = {"clean": (None, 0.0), "w5": ("writing", 0.05), "w10": ("writing", 0.10), "o5": ("ocr", 0.05), "o10": ("ocr", 0.10)}
+CONDS = {"clean": (None, 0.0), "w5": ("writing", 0.05), "w10": ("writing", 0.10), "o5": ("ocr", 0.05), "o10": ("ocr", 0.10),
+         # added 2026-12-24 to match the English track: dot flips, and the 2% rate
+         "f2": ("flip", 0.02), "f5": ("flip", 0.05), "f10": ("flip", 0.10), "w2": ("writing", 0.02), "o2": ("ocr", 0.02)}
 
 
 def load(p):
