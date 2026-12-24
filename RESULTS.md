@@ -812,3 +812,12 @@ Damage-trained LoRA minus damage-trained reader, CER points, paired bootstrap ov
 | fulltone w10 | 5.48 | 4.73 to 6.18 | < 0.0002 |
 | fulltone o5 | 3.82 | 3.06 to 4.74 | < 0.0002 |
 | fulltone o10 | 4.20 | 3.26 to 5.07 | < 0.0002 |
+
+### Chinese damage: Qwen3-8B as print prior (2026-12-24)
+
+Same damage-trained reader and stored 64 candidates, rescored with Qwen3-8B (rev b968826d), weights tuned on the mixed dev set. `python scripts/zh_damage_eval.py tune --dir exp/zh/damage/reader/k64/features --name ours_8b --llm Qwen3-8B --tests ...`; jobs 686908 (rescoring, 16 min on one H200) and 686909.
+
+| Prior | 10per clean | w5 | w10 | o5 | o10 | fulltone clean | w5 | w10 | o5 | o10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-1.7B | 3.16 | 6.99 | 11.55 | 8.35 | 14.87 | 1.21 | 2.17 | 3.88 | 2.76 | 5.80 |
+| Qwen3-8B | 3.04 | 6.81 | 11.38 | 8.25 | 14.57 | 1.08 | 2.03 | 3.66 | 2.63 | 5.64 |
