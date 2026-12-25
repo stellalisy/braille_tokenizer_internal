@@ -1222,3 +1222,13 @@ Clean-trained reader with 64 candidates (`reader_clean_k64`; clean, w5, w10, o5,
 - **8B, 10% of tones:** the reader is ahead on clean (1.55, 0.44 to 3.11), f2 and w2; level on f5, f10, o2, w5, o5; **behind on w10 (-1.57, -3.05 to -0.17) and o10 (-2.74, -4.69 to -0.66)**.
 - **Exact sentences:** the reader reads more sentences exactly than the fine-tuned LLM in all 20 conditions at both sizes, including where its CER is higher (8B, 10%-tone w10: 37.3 against 23.4%; o10: 27.2 against 20.0%).
 - **The beam is the limit on tone-less heavy damage:** the fine-tuned 8B (9.81, 11.83) is below the best candidate in the reader's beam (10.09, 13.08) on 10%-tone w10 and o10.
+
+## 2026-12-25: paper polish and bibliography audit (Overleaf 90afaae)
+
+- Abstract now opens on the claim (clean braille is the solved case; the model need not learn braille). Cut from the abstract only: the "42% to 69% fewer errors on tone-marked braille" clause, which stays in 5.3.
+- Introduction and contribution 2 now state the real-braille result (photographs: 75% more words than back-translation).
+- 5.3 reports the fine-tuned Qwen3 8B comparison in full, including the two tone-less conditions (10% writing and OCR errors) where it leads; appendix table `tab:zh-all` has all twenty conditions at both sizes. `fig:zh` redrawn on dot flips with a proposer-alone line.
+- Bibliography audit: all 20 cited papers confirmed against arXiv, ACL Anthology, Crossref or CVF. Fixed: full author lists for BrailleBench, BrailleLLM and Vision-Braille (v2, April 2026, adds Zhiping Xiao and now fine-tunes Qwen3-8B); Ortoncelli et al. cited at Computer on the Beach 2021; pages and DOIs added; "Siddharth" Pulipaka per the arXiv abstract page.
+- Added 13 citations: GSM8K, CommonsenseQA, Qwen3, Llama 3 (resources used but uncited); the photograph source (Jangra et al.) at the point of use; Chinese braille translation (Displays 2023a, 2023b, 2024); optical braille recognition (DSBI, Ovodov); LLMs under typos (Gan et al. 2024, Zhao et al. 2026); LLM correction of recognizer output (HyPoradise, Kanerva et al.).
+- BrailleLLM Section 5.3 mixes writing errors into fine-tuning data and reports one English braille-to-text table "with erroneous inputs", without describing how the errors are made. Related work now says so. Our three "first" claims are unaffected: it measures translation quality, not answers, and uses no prior.
+- Not cited: the optical recognizer (DotNeuralNet, a GitHub repository with no paper), liblouis and the NLS Braille Book Review are named in the text without a reference entry.
